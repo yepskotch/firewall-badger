@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "firewall-badger"
+version = "0.1.0"
+description = "Offline security analyzer for exported firewall configurations (Cisco FTD/FMC, Palo Alto PAN-OS)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "firewall-badger contributors" }]
+keywords = ["firewall", "security", "audit", "cisco", "ftd", "fmc", "paloalto", "panos"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: System Administrators",
+    "Intended Audience :: Information Technology",
+    "Topic :: Security",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+dependencies = [
+    "PyYAML>=6.0",
+    "Jinja2>=3.1",
+    "jsonschema>=4.17",
+    "rich>=13.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.urls]
+Homepage = "https://example.invalid/firewall-badger"
+
+[project.scripts]
+firewall-badger = "firewall_badger.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+firewall_badger = [
+    "vendors/*.yaml",
+    "vendors/cve/*.yaml",
+    "report/templates/*",
+    "rules/schema.json",
+    "py.typed",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

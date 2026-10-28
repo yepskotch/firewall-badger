@@ -1,0 +1,140 @@
+# ============================================================================
+# firewall-badger CVE data pack: Palo Alto PAN-OS
+# ----------------------------------------------------------------------------
+# GENERATED DATA - this file is refreshed by:
+#     python -m firewall_badger.cvegen refresh --cpe paloalto=<cpe> ...
+# (run daily by the "CVE data refresh" GitHub Action).
+#
+# Entries that upstream sources no longer return are PRESERVED (the generator
+# never deletes), so a failed/partial fetch cannot wipe the pack. Curated
+# vendor-advisory entries seeded here survive until deliberately replaced.
+#
+# Sources: NVD API 2.0 (CVSS + version ranges), CISA KEV (exploited-in-the-wild
+# flag). Always verify fixed releases against the current PAN-OS advisory.
+# ============================================================================
+schema_version: 1
+pack:
+  name: Palo Alto PAN-OS CVE data
+  vendor: paloalto
+  version: "2026.10.28"
+  data_as_of: "2026-10-28"
+  description: >
+    CVE / patch-level data for Palo Alto PAN-OS. Seeded from vendor
+    advisories, refreshed automatically from NVD + CISA KEV. Verify affected
+    ranges and fixed releases against current Palo Alto Networks advisories.
+
+rules:
+  - id: PA-CVE-2024-3400
+    type: version
+    title: "Software version affected by CVE-2024-3400 (GlobalProtect RCE)"
+    severity: critical
+    description: >-
+      CVE-2024-3400 is an unauthenticated arbitrary command injection in
+      the GlobalProtect feature of PAN-OS 10.2/11.0/11.1, exploited in the
+      wild as a zero-day (Operation MidnightEclipse). The running version
+      is on an affected line below the first fixed release recorded here.
+    recommendation: >-
+      Upgrade to the first fixed maintenance release (or later) on your
+      line immediately; review threat intelligence and vendor guidance for
+      indicators of compromise if the device was exposed.
+    references:
+      - "https://nvd.nist.gov/vuln/detail/CVE-2024-3400"
+      - "https://security.paloaltonetworks.com/CVE-2024-3400"
+    note: "Curated snapshot data - verify fixed releases against the PAN-OS advisory."
+    match: {}
+    cves:
+      - id: CVE-2024-3400
+        cvss: 10.0
+        summary: "Unauthenticated command injection in GlobalProtect; actively exploited (2024)."
+        kev: true
+        source: "https://security.paloaltonetworks.com/CVE-2024-3400"
+        retrieved: "2026-10-28"
+    affected:
+      - lines: ["10.2"]
+        fixed_in: "10.2.9-h1"
+      - lines: ["11.0"]
+        fixed_in: "11.0.4-h1"
+      - lines: ["11.1"]
+        fixed_in: "11.1.0-h1"
+
+  - id: PA-CVE-2024-0012
+    type: version
+    title: "Software version affected by CVE-2024-0012 (management auth bypass)"
+    severity: critical
+    description: >-
+      CVE-2024-0012 allows an unauthenticated attacker with network access
+      to the PAN-OS management interface to bypass authentication and gain
+      administrator privileges; chained with CVE-2024-9474 in observed
+      exploitation. The running version is on an affected line.
+    recommendation: >-
+      Upgrade to the first fixed maintenance release (or later), restrict
+      management access with a permitted-ip list, and verify the management
+      interface is not internet-exposed.
+    references:
+      - "https://nvd.nist.gov/vuln/detail/CVE-2024-0012"
+      - "https://security.paloaltonetworks.com/CVE-2024-0012"
+    note: "Curated snapshot data - verify fixed releases against the PAN-OS advisory."
+    match: {}
+    cves:
+      - id: CVE-2024-0012
+        cvss: 9.3
+        summary: "Management interface authentication bypass; actively exploited (2024)."
+        kev: true
+        source: "https://security.paloaltonetworks.com/CVE-2024-0012"
+        retrieved: "2026-10-28"
+    affected:
+      - lines: ["10.2"]
+        fixed_in: "10.2.12-h2"
+      - lines: ["11.0"]
+        fixed_in: "11.0.5-h1"
+      - lines: ["11.1"]
+        fixed_in: "11.1.2-h3"
+
+  - id: PA-CVE-2025-0108
+    type: version
+    title: "Software version affected by CVE-2025-0108 (management path traversal)"
+    severity: high
+    description: >-
+      CVE-2025-0108 is a file-system path traversal in the PAN-OS
+      management interface allowing unauthenticated disclosure of files
+      (and potential DoS when chained with other issues). The running
+      version is on an affected line.
+    recommendation: >-
+      Upgrade to the first fixed maintenance release (or later) and ensure
+      the management interface is only reachable from trusted networks.
+    references:
+      - "https://nvd.nist.gov/vuln/detail/CVE-2025-0108"
+      - "https://security.paloaltonetworks.com/CVE-2025-0108"
+    note: "Curated snapshot data - verify fixed releases against the PAN-OS advisory."
+    match: {}
+    cves:
+      - id: CVE-2025-0108
+        summary: "Unauthenticated path traversal / file disclosure on the management interface."
+        source: "https://security.paloaltonetworks.com/CVE-2025-0108"
+        retrieved: "2026-10-28"
+    affected:
+      - lines: ["10.2"]
+        fixed_in: "10.2.12-h2"
+      - lines: ["11.0"]
+        fixed_in: "11.0.5-h1"
+      - lines: ["11.1"]
+        fixed_in: "11.1.2-h3"
+
+  - id: PA-EOL-VERSION
+    type: version
+    title: "PAN-OS software line is end-of-life / unsupported"
+    severity: high
+    description: >-
+      The device runs a PAN-OS line that has reached (or is approaching)
+      end of support. Unsupported software no longer receives security
+      fixes, so any future vulnerability becomes permanent risk.
+    recommendation: >-
+      Plan an upgrade to a currently supported PAN-OS line and confirm the
+      lifecycle status of your specific release with the vendor.
+    references:
+      - "https://www.paloaltonetworks.com/services/support/end-of-life-announcements"
+    note: "Lifecycle status changes over time - verify on the vendor EOL page."
+    match: {}
+    affected:
+      - lines: ["9.0", "9.1", "10.0", "10.1"]
+        eol: true

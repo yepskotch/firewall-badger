@@ -1,0 +1,173 @@
+<config version="10.2.6" urldb="20250415.40100">
+  <mgt-config>
+    <users>
+      <entry name="admin">
+        <phash>$1$bqslvqvm$REDACTED</phash>
+        <permissions>
+          <role-based><superuser>yes</superuser></role-based>
+        </permissions>
+      </entry>
+    </users>
+  </mgt-config>
+  <shared>
+    <log-settings>
+      <syslog>
+        <entry name="siem-primary">
+          <server>
+            <entry name="srv1">
+              <transport>UDP</transport>
+              <server>10.9.9.9</server>
+              <port>514</port>
+              <facility>LOG_USER</facility>
+            </entry>
+          </server>
+        </entry>
+      </syslog>
+    </log-settings>
+  </shared>
+  <devices>
+    <entry name="007200000123456">
+      <deviceconfig>
+        <system>
+          <hostname>pa-hq-01</hostname>
+          <ip-address>10.10.0.1</ip-address>
+          <netmask>255.255.255.0</netmask>
+          <service>
+            <telnet>yes</telnet>
+            <snmp-version>v2c</snmp-version>
+          </service>
+          <ntp-servers>
+            <primary-ntp-server>
+              <ntp-server-address>10.9.9.1</ntp-server-address>
+            </primary-ntp-server>
+          </ntp-servers>
+          <login-banner>Authorized personnel only. All activity is monitored.</login-banner>
+        </system>
+      </deviceconfig>
+      <network>
+        <interface>
+          <ethernet>
+            <entry name="ethernet1/1">
+              <layer3>
+                <ip><entry name="10.10.1.1/24"/></ip>
+              </layer3>
+            </entry>
+            <entry name="ethernet1/2">
+              <layer3>
+                <ip><entry name="203.0.113.2/29"/></ip>
+              </layer3>
+            </entry>
+            <entry name="ethernet1/3">
+              <layer3>
+                <ip><entry name="10.20.0.1/24"/></ip>
+              </layer3>
+            </entry>
+          </ethernet>
+        </interface>
+      </network>
+      <vsys>
+        <entry name="vsys1">
+          <zone>
+            <entry name="trust">
+              <network><interface><member>ethernet1/1</member></interface></network>
+            </entry>
+            <entry name="untrust">
+              <network><interface><member>ethernet1/2</member></interface></network>
+            </entry>
+            <entry name="dmz">
+              <network><interface><member>ethernet1/3</member></interface></network>
+            </entry>
+          </zone>
+          <service>
+            <entry name="svc-smb-445">
+              <protocol><tcp><port>445</port></tcp></protocol>
+            </entry>
+            <entry name="svc-telnet-23">
+              <protocol><tcp><port>23</port></tcp></protocol>
+            </entry>
+          </service>
+          <address>
+            <entry name="srv-dc01">
+              <ip-netmask>10.20.30.40/32</ip-netmask>
+            </entry>
+          </address>
+          <rulebase>
+            <security>
+              <rules>
+                <entry name="Allow any">
+                  <from><member>any</member></from>
+                  <to><member>any</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>any</member></destination>
+                  <source-user><member>any</member></source-user>
+                  <service><member>any</member></service>
+                  <action>allow</action>
+                </entry>
+                <entry name="SMB to DC from anywhere">
+                  <from><member>any</member></from>
+                  <to><member>dmz</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>srv-dc01</member></destination>
+                  <service><member>svc-smb-445</member></service>
+                  <action>allow</action>
+                  <option><log-end>no</log-end></option>
+                </entry>
+                <entry name="Legacy RDP">
+                  <from><member>any</member></from>
+                  <to><member>dmz</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>any</member></destination>
+                  <service><member>service-rdp</member></service>
+                  <action>allow</action>
+                </entry>
+                <entry name="FTP to repo">
+                  <from><member>any</member></from>
+                  <to><member>dmz</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>any</member></destination>
+                  <service><member>service-ftp</member></service>
+                  <action>allow</action>
+                </entry>
+                <entry name="Users to internet">
+                  <from><member>trust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>10.10.0.0/16</member></source>
+                  <destination><member>any</member></destination>
+                  <service><member>application-default</member></service>
+                  <action>allow</action>
+                  <option><log-end>no</log-end></option>
+                </entry>
+                <entry name="Disabled legacy telnet">
+                  <from><member>untrust</member></from>
+                  <to><member>trust</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>any</member></destination>
+                  <service><member>svc-telnet-23</member></service>
+                  <action>allow</action>
+                  <disabled>yes</disabled>
+                  <option><log-end>no</log-end></option>
+                </entry>
+              </rules>
+            </security>
+            <nat>
+              <rules>
+                <entry name="Outbound PAT">
+                  <from><member>trust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>10.10.0.0/16</member></source>
+                  <destination><member>any</member></destination>
+                  <service><member>any</member></service>
+                  <source-translation>
+                    <dynamic-ip-and-port>
+                      <translated-address><member>203.0.113.2</member></translated-address>
+                    </dynamic-ip-and-port>
+                  </source-translation>
+                </entry>
+              </rules>
+            </nat>
+          </rulebase>
+        </entry>
+      </vsys>
+    </entry>
+  </devices>
+</config>

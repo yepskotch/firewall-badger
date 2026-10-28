@@ -1,0 +1,61 @@
+!
+! == Cisco Firepower Threat Defense running configuration (sanitized example) ==
+! Cisco Firepower Threat Defense, Version 7.2.3 (Build 12)
+! Model: FPR-4115, Serial Number: FCH2046A1B2
+!
+hostname ftd-hq-01
+domain-name corp.example
+!
+object network srv-dc01
+ host 10.20.30.40
+object network web-frontend
+ host 10.20.30.50
+!
+object-group network INSIDE_NETS
+ description corporate subnets
+ network-object 10.20.0.0 255.255.0.0
+ network-object object srv-dc01
+!
+object-group service DM_INLINE_SERVICE_1 tcp
+ port-object eq 445
+ port-object range 137 139
+!
+interface Ethernet1/1
+ nameif inside
+ ip address 10.20.0.2 255.255.255.0
+ security-level 100
+ no shutdown
+interface Ethernet1/2
+ nameif outside
+ ip address 198.51.100.2 255.255.255.248
+ security-level 0
+ no shutdown
+!
+access-list CSM_FW_ACL_ line 5 remark 268435457 - Trust all traffic (demo)
+access-list CSM_FW_ACL_ advanced permit ip 0.0.0.0 0.0.0.0 0.0.0.0 0.0.0.0 rule-id 268435457 event log both
+access-list CSM_FW_ACL_ line 10 remark 268435458 - DC SMB access
+access-list CSM_FW_ACL_ advanced permit tcp 0.0.0.0 0.0.0.0 object srv-dc01 object-group DM_INLINE_SERVICE_1 rule-id 268435458 event log both
+access-list CSM_FW_ACL_ line 15 remark 268435459 - RDP from anywhere (legacy)
+access-list CSM_FW_ACL_ advanced permit tcp 0.0.0.0 0.0.0.0 0.0.0.0 0.0.0.0 eq 3389 rule-id 268435459 event no-log
+access-list CSM_FW_ACL_ line 20 remark 268435460 - outbound web
+access-list CSM_FW_ACL_ advanced permit tcp object-group INSIDE_NETS 0.0.0.0 0.0.0.0 eq 80 rule-id 268435460 event log both
+!
+ssh 0.0.0.0 0.0.0.0 mgmt
+ssh version 2
+ssh timeout 30
+!
+snmp-server host mgmt 10.9.9.9 community *****
+snmp-server enable traps snmp
+!
+logging enable
+logging timestamp
+logging buffered informational
+!
+same-security-traffic permit intra-interface
+!
+banner motd Authorized access only!
+banner motd All activity is monitored.
+!
+aaa authentication ssh console LOCAL
+!
+: end

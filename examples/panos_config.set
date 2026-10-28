@@ -1,0 +1,37 @@
+set deviceconfig system hostname pa-hq-02
+set deviceconfig system ip-address 10.10.0.2
+set deviceconfig system netmask 255.255.255.0
+set deviceconfig system sw-version "10.2.6"
+set deviceconfig system permitted-ip [ 10.10.0.0/16 ]
+set deviceconfig system service telnet yes
+set deviceconfig system service snmp-version v2c
+set deviceconfig system ntp-servers primary-ntp-server ntp-server-address 10.9.9.1
+set deviceconfig system login-banner "Authorized personnel only."
+set shared log-settings syslog SIEM server SRV1 server 10.9.9.9
+set shared log-settings syslog SIEM server SRV1 transport UDP
+set shared log-settings syslog SIEM server SRV1 port 514
+set vsys vsys1 zone TRUST network [ ethernet1/1 ]
+set vsys vsys1 zone UNTRUST network [ ethernet1/2 ]
+set vsys vsys1 address srv-dc01 ip-netmask 10.20.30.40/32
+set vsys vsys1 service svc-smb-445 protocol tcp port 445
+set vsys vsys1 service svc-telnet-23 protocol tcp port 23
+set vsys vsys1 rulebase security rules "Allow any" from [ any ]
+set vsys vsys1 rulebase security rules "Allow any" to [ any ]
+set vsys vsys1 rulebase security rules "Allow any" source [ any ]
+set vsys vsys1 rulebase security rules "Allow any" destination [ any ]
+set vsys vsys1 rulebase security rules "Allow any" service [ any ]
+set vsys vsys1 rulebase security rules "Allow any" action allow
+set vsys vsys1 rulebase security rules "SMB to DC from anywhere" from [ any ]
+set vsys vsys1 rulebase security rules "SMB to DC from anywhere" to [ TRUST ]
+set vsys vsys1 rulebase security rules "SMB to DC from anywhere" source [ any ]
+set vsys vsys1 rulebase security rules "SMB to DC from anywhere" destination [ srv-dc01 ]
+set vsys vsys1 rulebase security rules "SMB to DC from anywhere" service [ svc-smb-445 ]
+set vsys vsys1 rulebase security rules "SMB to DC from anywhere" action allow
+set vsys vsys1 rulebase security rules "SMB to DC from anywhere" option log-end no
+set vsys vsys1 rulebase security rules "Users to internet" from [ TRUST ]
+set vsys vsys1 rulebase security rules "Users to internet" to [ UNTRUST ]
+set vsys vsys1 rulebase security rules "Users to internet" source [ 10.10.0.0/16 ]
+set vsys vsys1 rulebase security rules "Users to internet" destination [ any ]
+set vsys vsys1 rulebase security rules "Users to internet" service [ application-default ]
+set vsys vsys1 rulebase security rules "Users to internet" action allow
+set vsys vsys1 rulebase security rules "Users to internet" option log-end no

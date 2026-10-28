@@ -1,0 +1,190 @@
+# ============================================================================
+# firewall-badger rule pack: Palo Alto PAN-OS
+# ----------------------------------------------------------------------------
+# Config-check paths reference the parsed config tree, which is identical
+# for both the XML export and the `set`-format export, e.g.
+#   config.deviceconfig.system.service.snmp-version
+#   config.shared.log-settings.syslog
+#
+# CVE / software-version checks live in the separate CVE data pack
+# (vendors/cve/paloalto-cve.yaml), which is refreshed automatically.
+# ============================================================================
+schema_version: 1
+pack:
+  name: Palo Alto PAN-OS
+  vendor: paloalto
+  version: "1.1.0"
+  description: >
+    Behavioural checks for Palo Alto PAN-OS configurations: management plane
+    hardening, logging hygiene and policy logging. CVE / version assessment
+    lives in the separate paloalto-cve.yaml data pack.
+
+rules:
+  # ------------------------------------------------------------------ #
+  # Management plane
+  # ------------------------------------------------------------------ #
+  - id: PA-MGMT-PERMITTED-IP-ANY
+    type: config
+    title: "Management interface is not restricted by a Permitted IP list"
+    severity: high
+    description: >-
+      No `permitted-ip` list is configured on the management plane
+      (deviceconfig > system > permitted-ip). Without it, every routable
+      address can attempt to reach the management services, which have
+      repeatedly been the source of critical PAN-OS vulnerabilities
+      (e.g. CVE-2024-0012, CVE-2025-0108).
+    recommendation: >-
+      Configure a permitted-ip list containing only the administration and
+      monitoring networks that require management access.
+    references:
+      - "https://docs.paloaltonetworks.com/pan-os/10-2/pan-os-admin/device-management/restrict-management-access.html"
+      - "https://nvd.nist.gov/vuln/detail/CVE-2024-0012"
+    match:
+      path: permitted_ip
+      operator: not_exists
+
+  - id: PA-MGMT-TELNET
+    type: config
+    title: "Telnet management service is enabled"
+    severity: high
+    description: >-
+      The management plane permits Telnet (`deviceconfig > system >
+      service > telnet` is set to yes). Telnet transmits credentials in
+      cleartext.
+    recommendation: >-
+      Disable the Telnet management service and use SSH with strong
+      authentication instead.
+    references:
+      - "https://docs.paloaltonetworks.com/pan-os"
+    match:
+      path: config.deviceconfig.system.service.telnet
+      operator: equals
+      value: "yes"
+
+  - id: PA-MGMT-SNMP-V2C
+    type: config
+    title: "Management-plane SNMP uses v1/v2c (or defaults to it)"
+    severity: medium
+    description: >-
+      The management service SNMP version is v1/v2c or unset (PAN-OS
+      defaults to v2c). v2c communities are cleartext passwords.
+    recommendation: >-
+      Set the SNMP version to v3 and configure authenticated/encrypted
+      SNMPv3 users, restricting access to monitoring hosts via permitted-ip.
+    references:
+      - "https://docs.paloaltonetworks.com/pan-os"
+    match:
+      any:
+        - path: config.deviceconfig.system.service.snmp-version
+          operator: in
+          value: ["v1", "v2c", "1", "2", "2c"]
+        - path: config.deviceconfig.system.service.snmp-version
+          operator: not_exists
+
+  - id: PA-NTP-MISSING
+    type: config
+    title: "No NTP servers configured"
+    severity: low
+    description: >-
+      The device has no NTP servers configured. Accurate time is essential
+      for log correlation, certificate validation and threat-lookup
+      services.
+    recommendation: >-
+      Configure at least two NTP sources (internal and/or vendor NTP) under
+      deviceconfig > system > ntp-servers.
+    references: []
+    match:
+      path: config.deviceconfig.system.ntp-servers
+      operator: not_exists
+
+  - id: PA-LOGIN-BANNER-MISSING
+    type: config
+    title: "No login banner configured"
+    severity: info
+    description: >-
+      No administrator login banner is configured. A legal warning banner
+      is a common compliance requirement for administrative interfaces.
+    recommendation: >-
+      Configure a login banner under deviceconfig > system > login-banner.
+    references: []
+    match:
+      path: config.deviceconfig.system.login-banner
+      operator: not_exists
+
+  - id: PA-SYSLOG-MISSING
+    type: config
+    title: "No external syslog destination configured"
+    severity: medium
+    description: >-
+      No syslog log forwarding target is configured (shared > log-settings
+      > syslog). Logs that exist only on the device are lost on failure or
+      tampering and are not available for central correlation.
+    recommendation: >-
+      Configure syslog forwarding to your SIEM/log platform and reference
+      the profile from security rules and system log forwarding.
+    references:
+      - "https://docs.paloaltonetworks.com/pan-os"
+    match:
+      path: config.shared.log-settings.syslog
+      operator: not_exists
+
+  # ------------------------------------------------------------------ #
+  # Policy-level checks
+  # ------------------------------------------------------------------ #
+  - id: PA-RULE-NO-LOG
+    type: filter
+    title: "Permit rule with session logging disabled"
+    severity: medium
+    description: >-
+      An allow rule has 'Log at Session End' explicitly disabled, so
+      traffic matching it produces no traffic log entries.
+    recommendation: >-
+      Enable logging at session end for allow rules (and consider
+      log-setting profiles pointing at your SIEM).
+    references:
+      - "https://docs.paloaltonetworks.com/pan-os"
+    match:
+      action: permit
+      logged: false
+
+  - id: PA-RULE-UNTRUST-SMB
+    type: filter
+    title: "SMB allowed from an untrusted zone"
+    severity: critical
+    description: >-
+      A rule permits SMB (445/139) into an external/untrusted-facing zone.
+      Inbound SMB from untrusted networks is a primary ransomware and
+      exploit vector.
+    recommendation: >-
+      Remove the rule or replace it with a secured file-transfer design
+      (VPN + restricted sources, or an application-layer proxy).
+    references:
+      - "https://www.ncsc.gov.uk/collection/device-security-guidance"
+    match:
+      action: permit
+      dst_zone: ["untrust", "outside", "wan", "internet", "untrusted", "isp"]
+      service:
+        protocol: tcp
+        ports: [445, 139]
+
+  - id: PA-RULE-APPDEFAULT-ANY
+    type: filter
+    title: "Any/any rule relies on application-default handling"
+    severity: info
+    description: >-
+      This rule matches any source and any destination while relying on
+      application-default service handling. Review whether App-ID
+      protections are the intended control, or whether explicit services
+      would be safer. (Port-based exposure checks cannot see through
+      application-default rules; this check exists to surface them.)
+    recommendation: >-
+      Review the rule's intended scope and pin down explicit applications
+      or services where practical.
+    references: []
+    match:
+      source_any: true
+      destination_any: true
+      all:
+        - path: services.application_default
+          operator: equals
+          value: true

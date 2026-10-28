@@ -1,0 +1,410 @@
+# ============================================================================
+# firewall-badger rule pack: Common
+# ----------------------------------------------------------------------------
+# Vendor-neutral checks that apply to every supported firewall. They match on
+# the normalized policy model (actions, any-flags, protocols/ports), so they
+# work identically for Cisco FTD and PAN-OS exports.
+#
+# Notes for editors:
+#   - `service.protocol: any` matches any protocol carrying the listed ports.
+#   - Filter checks only evaluate ENABLED rules unless `enabled: false` is set.
+#   - Port tokens may be integers ("445"), strings ("445"), or ranges
+#     ("5900-5906").
+# ============================================================================
+schema_version: 1
+pack:
+  name: Common
+  vendor: common
+  version: "1.0.0"
+  description: >
+    Vendor-neutral network-filter checks (any/any rules and exposure of
+    insecure services) applied to all supported vendors.
+
+rules:
+  - id: COMMON-ACL-ANY-ANY
+    type: filter
+    title: "Permit rule allows any source to any destination with any service"
+    severity: critical
+    description: >-
+      A rule permits every protocol from every source address to every
+      destination address. Depending on where it sits in the rulebase, this
+      can make the remaining rule set ineffective and effectively disables
+      traffic filtering. Typical causes are rulebase clean-up debt, temporary
+      troubleshooting rules that were never removed, or an intentional (but
+      dangerous) "any/any" design.
+    recommendation: >-
+      Replace the rule with explicit source, destination and service
+      definitions. If the rule is intentionally broad (e.g. a lab
+      environment), restrict it to the required zones and document the
+      exception, or add it to a dedicated no-logging-free exclusion zone.
+    references:
+      - "https://www.cisecurity.org/cis-benchmarks"
+    match:
+      action: permit
+      source_any: true
+      destination_any: true
+      service_any: true
+
+  - id: COMMON-ACL-SMB-ANY
+    type: filter
+    title: "SMB (NetBIOS) reachable from any source"
+    severity: critical
+    description: >-
+      A rule permits SMB/CIFS traffic (TCP 445 and/or NetBIOS 139) from any
+      source address. SMB exposed to untrusted networks is a favourite target
+      for worm-style malware (e.g. EternalBlue descendants), credential
+      relay attacks and ransomware propagation.
+    recommendation: >-
+      Restrict SMB to the specific internal sources that need it, or remove
+      the rule entirely. If SMB must traverse the firewall between zones,
+      consider SMB signing/encryption and a dedicated file-transfer design.
+    references:
+      - "https://www.ncsc.gov.uk/collection/device-security-guidance"
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: any
+        ports: [445, 139]
+
+  - id: COMMON-ACL-RDP-ANY
+    type: filter
+    title: "RDP reachable from any source"
+    severity: high
+    description: >-
+      A rule permits Remote Desktop Protocol (TCP 3389) from any source.
+      Internet-exposed RDP is one of the most common initial access vectors
+      (brute force, BlueKeep-class vulnerabilities).
+    recommendation: >-
+      Restrict RDP sources to management networks or a VPN, or front it with
+      a Remote Desktop Gateway / jump host with MFA.
+    references:
+      - "https://www.cisecurity.org/cis-benchmarks"
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [3389]
+
+  - id: COMMON-ACL-TELNET-ANY
+    type: filter
+    title: "Telnet reachable from any source"
+    severity: critical
+    description: >-
+      A rule permits Telnet (TCP 23) from any source. Telnet transmits all
+      data, including credentials, in cleartext, and its use anywhere on a
+      modern network is considered unacceptable in most hardening standards.
+    recommendation: >-
+      Remove the rule and migrate Telnet clients to SSH. If a legacy device
+      truly requires Telnet, limit access to a single administration host.
+    references:
+      - "https://www.ncsc.gov.uk/collection/device-security-guidance/infrastructure/legacy-systems"
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [23]
+
+  - id: COMMON-ACL-FTP-ANY
+    type: filter
+    title: "FTP reachable from any source"
+    severity: high
+    description: >-
+      A rule permits FTP control channel traffic (TCP 21) from any source.
+      Classic FTP sends credentials and data in cleartext and is frequently
+      abused for data exfiltration and malware distribution.
+    recommendation: >-
+      Replace FTP with SFTP or FTPS. If a third-party system requires FTP,
+      restrict sources and consider an application-layer FTP proxy with
+      inspection enabled.
+    references:
+      - "https://www.ncsc.gov.uk/collection/device-security-guidance"
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [21]
+
+  - id: COMMON-ACL-SSH-ANY
+    type: filter
+    title: "SSH reachable from any source"
+    severity: medium
+    description: >-
+      A rule permits SSH (TCP 22) from any source. Broadly reachable SSH
+      endpoints attract continuous brute-force and vulnerability scanning.
+    recommendation: >-
+      Restrict SSH to administration networks or bastion hosts, and enforce
+      key-based authentication on the endpoints.
+    references:
+      - "https://www.cisecurity.org/cis-benchmarks"
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [22]
+
+  - id: COMMON-ACL-HTTP-ANY
+    type: filter
+    title: "Cleartext HTTP reachable from any source"
+    severity: medium
+    description: >-
+      A rule permits HTTP (TCP 80) from any source. Depending on the target
+      this may be intentional public web traffic, but if the destination is a
+      management interface, embedded device or internal application, it
+      exposes credentials and session cookies in cleartext.
+    recommendation: >-
+      Verify the destinations behind this rule. Use HTTPS everywhere
+      possible and restrict any HTTP-only administrative interfaces to
+      trusted management sources.
+    references:
+      - "https://www.ncsc.gov.uk/collection/device-security-guidance"
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [80]
+
+  - id: COMMON-ACL-SNMP-ANY
+    type: filter
+    title: "SNMP reachable from any source"
+    severity: high
+    description: >-
+      A rule permits SNMP (161/162) from any source. SNMP can disclose
+      detailed device and network information, and v1/v2c communities are
+      effectively passwords transmitted in cleartext.
+    recommendation: >-
+      Restrict SNMP to dedicated monitoring hosts, prefer SNMPv3 with
+      authentication and privacy, and remove the rule if monitoring runs
+      elsewhere.
+    references:
+      - "https://www.cisecurity.org/cis-benchmarks"
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: any
+        ports: [161, 162]
+
+  - id: COMMON-ACL-VNC-ANY
+    type: filter
+    title: "VNC reachable from any source"
+    severity: high
+    description: >-
+      A rule permits VNC (TCP 5900-5906) from any source. VNC frequently
+      uses weak or no authentication and unencrypted sessions.
+    recommendation: >-
+      Tunnel VNC through SSH/VPN or use a brokered remote-access solution
+      with MFA; restrict direct VNC rules to specific management sources.
+    references:
+      - "https://www.ncsc.gov.uk/collection/device-security-guidance"
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: ["5900-5906"]
+
+  - id: COMMON-ACL-WINRM-ANY
+    type: filter
+    title: "WinRM reachable from any source"
+    severity: high
+    description: >-
+      A rule permits Windows Remote Management (TCP 5985/5986) from any
+      source. WinRM is a remote code execution channel and should never be
+      reachable from untrusted networks.
+    recommendation: >-
+      Restrict WinRM to administration hosts, prefer the HTTPS listener
+      (5986) with certificate validation, and use a jump host.
+    references:
+      - "https://www.cisecurity.org/cis-benchmarks"
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [5985, 5986]
+
+  - id: COMMON-ACL-MSSQL-ANY
+    type: filter
+    title: "Microsoft SQL Server reachable from any source"
+    severity: medium
+    description: >-
+      A rule permits Microsoft SQL Server (TCP 1433) from any source.
+      Databases should not be reachable from untrusted networks.
+    recommendation: >-
+      Restrict database ports to the application tiers that need them.
+    references: []
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [1433]
+
+  - id: COMMON-ACL-MYSQL-ANY
+    type: filter
+    title: "MySQL/MariaDB reachable from any source"
+    severity: medium
+    description: >-
+      A rule permits MySQL (TCP 3306) from any source. Databases should not
+      be reachable from untrusted networks.
+    recommendation: >-
+      Restrict database ports to the application tiers that need them.
+    references: []
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [3306]
+
+  - id: COMMON-ACL-PGSQL-ANY
+    type: filter
+    title: "PostgreSQL reachable from any source"
+    severity: medium
+    description: >-
+      A rule permits PostgreSQL (TCP 5432) from any source. Databases should
+      not be reachable from untrusted networks.
+    recommendation: >-
+      Restrict database ports to the application tiers that need them.
+    references: []
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [5432]
+
+  - id: COMMON-ACL-REDIS-ANY
+    type: filter
+    title: "Redis reachable from any source"
+    severity: medium
+    description: >-
+      A rule permits Redis (TCP 6379) from any source. Redis instances
+      without authentication are frequently abused for remote code execution.
+    recommendation: >-
+      Restrict Redis to application subnets and require authentication or
+      TLS on the instance.
+    references: []
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [6379]
+
+  - id: COMMON-ACL-MONGO-ANY
+    type: filter
+    title: "MongoDB reachable from any source"
+    severity: medium
+    description: >-
+      A rule permits MongoDB (TCP 27017) from any source. Unauthenticated
+      MongoDB instances are a well-known cause of data leaks.
+    recommendation: >-
+      Restrict MongoDB to application subnets and require authentication.
+    references: []
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [27017]
+
+  - id: COMMON-ACL-LDAP-ANY
+    type: filter
+    title: "Cleartext LDAP reachable from any source"
+    severity: low
+    description: >-
+      A rule permits LDAP (TCP 389) from any source. Cleartext LDAP exposes
+      directory data and (with simple binds) credentials on the wire.
+    recommendation: >-
+      Prefer LDAPS (636) or StartTLS; restrict cleartext LDAP to trusted
+      segments where legacy clients require it.
+    references: []
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [389]
+
+  - id: COMMON-ACL-TFTP-ANY
+    type: filter
+    title: "TFTP reachable from any source"
+    severity: medium
+    description: >-
+      A rule permits TFTP (UDP 69) from any source. TFTP has no
+      authentication and is commonly abused to retrieve device
+      configurations or drop malicious boot images.
+    recommendation: >-
+      Restrict TFTP to the specific devices that need PXE/config bootstrapping
+      and prefer SCP/HTTPS transfers where possible.
+    references: []
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: udp
+        ports: [69]
+
+  - id: COMMON-ACL-NFS-ANY
+    type: filter
+    title: "NFS reachable from any source"
+    severity: medium
+    description: >-
+      A rule permits NFS (2049) from any source. NFS trust is typically
+      host/UID based, so exposure to untrusted networks can lead to direct
+      file access.
+    recommendation: >-
+      Restrict NFS to the client subnets that require it and enforce
+      kerberos/secure NFS options where available.
+    references: []
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: any
+        ports: [2049]
+
+  - id: COMMON-ACL-K8S-API-ANY
+    type: filter
+    title: "Kubernetes API server reachable from any source"
+    severity: high
+    description: >-
+      A rule permits the Kubernetes API server (TCP 6443) from any source.
+      A broadly reachable API server dramatically increases the impact of
+      any credential theft or API vulnerability.
+    recommendation: >-
+      Restrict API server access to control-plane and CI/CD networks.
+    references: []
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [6443]
+
+  - id: COMMON-ACL-DOCKER-API-ANY
+    type: filter
+    title: "Docker Engine API reachable from any source"
+    severity: critical
+    description: >-
+      A rule permits the Docker Engine API (TCP 2375) from any source. The
+      unauthenticated Docker API is equivalent to root shell access on the
+      host and is a well-known crypto-mining/containerscape compromise
+      vector.
+    recommendation: >-
+      Never expose the Docker API beyond the local host without TLS and
+      authentication; remove this rule or restrict it to trusted tooling.
+    references: []
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [2375]

@@ -1,0 +1,157 @@
+# ============================================================================
+# firewall-badger CVE data pack: Cisco Firepower Threat Defense
+# ----------------------------------------------------------------------------
+# GENERATED DATA - this file is refreshed by:
+#     python -m firewall_badger.cvegen refresh --cpe cisco_ftd=<cpe> ...
+# (run daily by the "CVE data refresh" GitHub Action).
+#
+# Entries that upstream sources no longer return are PRESERVED (the generator
+# never deletes), so a failed/partial fetch cannot wipe the pack. Curated
+# vendor-advisory entries seeded here survive until deliberately replaced.
+#
+# Sources: NVD API 2.0 (CVSS + version ranges), CISA KEV (exploited-in-the-wild
+# flag). Always verify fixed builds against the current Cisco advisory.
+# ============================================================================
+schema_version: 1
+pack:
+  name: Cisco FTD CVE data
+  vendor: cisco_ftd
+  version: "2026.10.28"
+  data_as_of: "2026-10-28"
+  description: >
+    CVE / patch-level data for Cisco Firepower Threat Defense. Seeded from
+    vendor advisories, refreshed automatically from NVD + CISA KEV. Verify
+    affected ranges and fixed builds against current Cisco advisories.
+
+rules:
+  - id: FTD-CVE-2024-20353
+    type: version
+    title: "Software version affected by CVE-2024-20353 (web services DoS)"
+    severity: high
+    description: >-
+      CVE-2024-20353 is a denial-of-service vulnerability in the web
+      services of Cisco ASA and Firepower Threat Defense, observed being
+      exploited in the wild (ArcaneDoor activity). The running version is
+      on an affected line and below the first fixed build recorded here.
+    recommendation: >-
+      Upgrade to the first fixed build (or later) on your release line and
+      review Cisco's advisory for workaround guidance (e.g. disabling
+      exposed web services / management access restrictions).
+    references:
+      - "https://nvd.nist.gov/vuln/detail/CVE-2024-20353"
+      - "https://www.cisco.com/c/en/us/support/docs/csa/cisco-sa-asa-ftd-webviolation-dzbE9RmE.html"
+    note: "Curated snapshot data - verify fixed builds against the Cisco advisory."
+    match: {}
+    cves:
+      - id: CVE-2024-20353
+        cvss: 7.4
+        summary: "DoS in web services of Cisco ASA/FTD; exploited in the wild (2024)."
+        kev: true
+        source: "https://www.cisco.com/c/en/us/support/docs/csa/cisco-sa-asa-ftd-webviolation-dzbE9RmE.html"
+        retrieved: "2026-10-28"
+    affected:
+      - lines: ["7.2"]
+        fixed_in: "7.2.5"
+      - lines: ["7.3"]
+        fixed_in: "7.3.1"
+      - lines: ["7.4"]
+        fixed_in: "7.4.1"
+
+  - id: FTD-CVE-2024-20359
+    type: version
+    title: "Software version affected by CVE-2024-20359 (VPN post-auth persistence)"
+    severity: high
+    description: >-
+      CVE-2024-20359 allows an authenticated remote attacker to inject code
+      that persists across reboots in VPN load-balancing contexts of Cisco
+      ASA/FTD. The running version is on an affected line.
+    recommendation: >-
+      Upgrade to the first fixed build (or later) on your release line.
+    references:
+      - "https://nvd.nist.gov/vuln/detail/CVE-2024-20359"
+    note: "Curated snapshot data - verify fixed builds against the Cisco advisory."
+    match: {}
+    cves:
+      - id: CVE-2024-20359
+        summary: "Persistent arbitrary code execution in VPN load balancing (post-authentication)."
+        kev: true
+        source: "https://www.cisco.com/c/en/us/support/docs/csa/cisco-sa-asaftd-persist-rce-FLp8Qc8F.html"
+        retrieved: "2026-10-28"
+    affected:
+      - lines: ["7.2"]
+        fixed_in: "7.2.5"
+      - lines: ["7.3"]
+        fixed_in: "7.3.1"
+      - lines: ["7.4"]
+        fixed_in: "7.4.1"
+
+  - id: FTD-CVE-2023-20273
+    type: version
+    title: "Software version affected by CVE-2023-20273 (web services RCE)"
+    severity: high
+    description: >-
+      CVE-2023-20273 allows an unauthenticated remote attacker to execute
+      arbitrary code in the context of the web services process on Cisco
+      ASA/FTD (chained with CVE-2023-20269). The running version is on an
+      affected line.
+    recommendation: >-
+      Upgrade to the first fixed build (or later) on your release line and
+      hunt for signs of the October 2023 exploitation campaign.
+    references:
+      - "https://nvd.nist.gov/vuln/detail/CVE-2023-20273"
+    note: "Curated snapshot data - verify fixed builds against the Cisco advisory."
+    match: {}
+    cves:
+      - id: CVE-2023-20273
+        summary: "RCE in web services, chained with CVE-2023-20269 (2023)."
+        source: "https://nvd.nist.gov/vuln/detail/CVE-2023-20273"
+        retrieved: "2026-10-28"
+    affected:
+      - lines: ["7.2"]
+        fixed_in: "7.2.4"
+      - lines: ["7.3"]
+        fixed_in: "7.3.1"
+
+  - id: FTD-CVE-2023-20269
+    type: version
+    title: "Software version affected by CVE-2023-20269 (TLS DoS)"
+    severity: medium
+    description: >-
+      CVE-2023-20269 is a denial-of-service vulnerability in the SSL/TLS
+      handling of Cisco ASA/FTD, exploited remotely against public-facing
+      VPN endpoints. The running version is on an affected line.
+    recommendation: >-
+      Upgrade to the first fixed build (or later) on your release line.
+    references:
+      - "https://nvd.nist.gov/vuln/detail/CVE-2023-20269"
+    note: "Curated snapshot data - verify fixed builds against the Cisco advisory."
+    match: {}
+    cves:
+      - id: CVE-2023-20269
+        summary: "Remote DoS in SSL/TLS handling of ASA/FTD."
+        source: "https://nvd.nist.gov/vuln/detail/CVE-2023-20269"
+        retrieved: "2026-10-28"
+    affected:
+      - lines: ["7.2"]
+        fixed_in: "7.2.4"
+      - lines: ["7.3"]
+        fixed_in: "7.3.1"
+
+  - id: FTD-EOL-VERSION
+    type: version
+    title: "Firepower software line is end-of-life / unsupported"
+    severity: high
+    description: >-
+      The device runs a FTD/ASA software line that has reached (or is
+      approaching) end of support. Unsupported software no longer receives
+      security fixes, so any future vulnerability becomes permanent risk.
+    recommendation: >-
+      Plan an upgrade to a currently supported release line and confirm
+      lifecycle status for your specific platform on Cisco's EOL/eos pages.
+    references:
+      - "https://www.cisco.com/c/en/us/products/eos.html"
+    note: "Lifecycle status changes over time - verify on Cisco's EOL pages."
+    match: {}
+    affected:
+      - lines: ["6.2", "6.4", "6.6", "6.7", "7.0", "7.1"]
+        eol: true

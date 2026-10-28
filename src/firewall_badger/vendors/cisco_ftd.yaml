@@ -1,0 +1,194 @@
+# ============================================================================
+# firewall-badger rule pack: Cisco Firepower Threat Defense (FTD)
+# ----------------------------------------------------------------------------
+# Covers both FTD input formats:
+#   - ftd_cli    : `show running-config` text (paths like ssh.*, logging.*)
+#   - fmc_bundle : FMC Configuration Export archive (config checks limited)
+#
+# CVE / software-version checks live in the separate CVE data pack
+# (vendors/cve/cisco_ftd-cve.yaml), which is refreshed automatically.
+# ============================================================================
+schema_version: 1
+pack:
+  name: Cisco FTD
+  vendor: cisco_ftd
+  version: "1.1.0"
+  description: >
+    Behavioural checks for Cisco Firepower Threat Defense configurations:
+    management plane hardening and logging. CVE / version assessment lives in
+    the separate cisco_ftd-cve.yaml data pack.
+
+rules:
+  # ------------------------------------------------------------------ #
+  # Management plane (from `show running-config`)
+  # ------------------------------------------------------------------ #
+  - id: FTD-SSH-ANY
+    type: config
+    title: "Device management SSH is reachable from any address"
+    severity: high
+    description: >-
+      The running configuration contains `ssh 0.0.0.0 0.0.0.0 <ifname>`,
+      which permits SSH management access from every address on that
+      interface. Management-plane exposure is a common pivot path after a
+      perimeter compromise.
+    recommendation: >-
+      Restrict SSH access to dedicated administration subnets, e.g.
+      `ssh 10.10.99.0 255.255.255.0 mgmt`. Enforce SSH version 2 and use
+      strong authentication (FMC-managed users or AAA).
+    references:
+      - "https://www.cisco.com/c/en/us/support/security/firepower-threat-defense/series.html"
+    match:
+      path: ssh.any_source
+      operator: equals
+      value: true
+
+  - id: FTD-TELNET-ENABLED
+    type: config
+    title: "Telnet management access is configured"
+    severity: high
+    description: >-
+      The configuration contains `telnet <src> <mask> <ifname>` lines.
+      Telnet sends every keystroke, including passwords, in cleartext.
+    recommendation: >-
+      Remove Telnet access lines and manage the device over SSH/HTTPS only.
+    references:
+      - "https://www.cisecurity.org/cis-benchmarks"
+    match:
+      path: telnet.enabled
+      operator: equals
+      value: true
+
+  - id: FTD-SNMP-V2C
+    type: config
+    title: "SNMP appears to use v1/v2c (community-based)"
+    severity: medium
+    description: >-
+      SNMP polling is configured with communities rather than SNMPv3
+      users, meaning credentials cross the wire in cleartext and responses
+      can be sniffed or spoofed.
+    recommendation: >-
+      Migrate to SNMPv3 with authPriv (authentication and encryption) and
+      restrict polling hosts to the monitoring network.
+    references:
+      - "https://www.cisecurity.org/cis-benchmarks"
+    match:
+      any:
+        - path: snmp.version
+          operator: in
+          value: ["v1", "v2c", "1", "2", "2c"]
+        - all:
+            - path: snmp.enabled
+              operator: equals
+              value: true
+            - path: snmp.version
+              operator: not_exists
+
+  - id: FTD-LOGGING-DISABLED
+    type: config
+    title: "Device-level logging is disabled or absent"
+    severity: medium
+    description: >-
+      No `logging enable` configuration was found (or logging is explicitly
+      disabled). Without local/remote logging, the device produces no
+      audit trail for investigations or compliance.
+    recommendation: >-
+      Enable logging and send it to a central collector/SIEM. For FTD,
+      prefer configuring logging through the FMC (logging on access control
+      policies) and verify syslog destinations are protected.
+    references:
+      - "https://www.cisecurity.org/cis-benchmarks"
+    match:
+      any:
+        - path: logging.enabled
+          operator: equals
+          value: false
+        - path: logging.enabled
+          operator: not_exists
+
+  - id: FTD-SAME-SECURITY-INTRA
+    type: config
+    title: "Intra-interface traffic is permitted (hairpinning)"
+    severity: info
+    description: >-
+      `same-security-traffic permit intra-interface` is configured,
+      allowing hosts on the same interface to communicate through the
+      firewall. This is required for some VPN designs but can mask
+      lateral movement within a segment.
+    recommendation: >-
+      Confirm this is required by design (e.g. VPN client hairpinning) and
+      consider more specific NAT/u-turn configurations instead.
+    references: []
+    match:
+      path: same_security.intra
+      operator: equals
+      value: true
+
+  - id: FTD-SAME-SECURITY-INTER
+    type: config
+    title: "Inter-interface same-security communication is permitted"
+    severity: low
+    description: >-
+      `same-security-traffic permit inter-interface` allows traffic between
+      interfaces of equal security level, weakening the segregation those
+      zones imply.
+    recommendation: >-
+      Remove the global permission and use specific ACLs between the zones
+      that legitimately need to communicate.
+    references: []
+    match:
+      path: same_security.inter
+      operator: equals
+      value: true
+
+  - id: FTD-BANNER-MISSING
+    type: config
+    title: "No login banner configured"
+    severity: info
+    description: >-
+      No `banner motd` is configured. A legal warning banner is a common
+      compliance requirement for devices that provide administrative access.
+    recommendation: >-
+      Configure a login banner stating that access is restricted to
+      authorised users and may be monitored.
+    references: []
+    match:
+      path: banner.motd
+      operator: not_exists
+
+  # ------------------------------------------------------------------ #
+  # Policy-level checks
+  # ------------------------------------------------------------------ #
+  - id: FTD-RULE-NO-LOG
+    type: filter
+    title: "Permit rule without event logging"
+    severity: medium
+    description: >-
+      An allow rule does not emit connection events (`event no-log`),
+      so traffic matching it leaves no audit trail in Firepower/FMC.
+    recommendation: >-
+      Enable logging (Log at Beginning of Connection and/or End of
+      Connection) for permit rules, ideally via the access control policy
+      in FMC.
+    references:
+      - "https://www.cisco.com/c/en/us/support/security/firepower-management-center/series.html"
+    match:
+      action: permit
+      logged: false
+
+  - id: FTD-RULE-TRUST-ANY
+    type: filter
+    title: "'Trust' action rule with any source bypasses inspection"
+    severity: high
+    description: >-
+      A Trust rule matches any source. Trust action traffic bypasses
+      further inspection (including IPS/Layer 7 analysis) entirely; a
+      broadly-sourced Trust rule can therefore allow malware through
+      without any detection opportunity.
+    recommendation: >-
+      Restrict Trust rules to explicit, well-known sources/destinations
+      that truly need performance bypass, or use Monitor action instead.
+    references:
+      - "https://www.cisco.com/c/en/us/support/security/firepower-management-center/series.html"
+    match:
+      action: trust
+      source_any: true
