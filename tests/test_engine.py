@@ -89,8 +89,10 @@ def test_fmc_version_not_affected(packs, tmp_path):
     device = parse_bytes(data.read_bytes(), fmt="fmc_bundle")
     findings, _ = Evaluator(packs).evaluate(device)
     ids = finding_ids(findings)
-    # 7.4.2 >= 7.4.1 fix -> no version findings; but policy findings exist
-    assert not [f for f in findings if f.rule_id.startswith("FTD-CVE")]
+    # The curated CVE-2024-20353 entry (first fixed in 7.4.1) must not fire for
+    # 7.4.2. NVD-derived rules may legitimately flag *other* CVEs against 7.4.2,
+    # so only assert on this specific curated rule rather than the whole prefix.
+    assert "FTD-CVE-2024-20353" not in ids
     assert "COMMON-ACL-ANY-ANY" in ids
     assert "COMMON-ACL-HTTP-ANY" in ids
 

@@ -87,15 +87,19 @@ def test_cve_update_requires_channel(monkeypatch):
 def test_cve_update_install_shadow_and_remove(tmp_path, examples_dir):
     from pathlib import Path
 
+    import yaml
+
     from firewall_badger import channel
     from firewall_badger.rules import load_packs
 
     builtin = Path(__file__).parent.parent / "src/firewall_badger/vendors/cve/paloalto-cve.yaml"
     src = tmp_path / "packs-src"
     src.mkdir()
-    (src / "paloalto-cve.yaml").write_text(
-        builtin.read_text().replace('version: "2026.10.28"', 'version: "2099.12.31"')
-    )
+    # Modify via YAML (not string replacement): generated packs are re-dumped
+    # by yaml.safe_dump, so quoting/spacing of the version line varies.
+    doc = yaml.safe_load(builtin.read_text())
+    doc["pack"]["version"] = "2099.12.31"
+    (src / "paloalto-cve.yaml").write_text(yaml.safe_dump(doc))
     out = tmp_path / "channel"
     channel.build_channel(src, out)
 
