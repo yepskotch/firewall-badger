@@ -35,11 +35,32 @@ HEADER = (
 )
 
 
+def _precision(rule: dict) -> int:
+    """How many affected entries carry an exact fixed version (0 = weaker data)."""
+    return sum(1 for spec in rule.get("affected") or [] if spec.get("fixed_in"))
+
+
 def merge_rules(existing: list[dict], generated: list[dict]) -> list[dict]:
-    """NVD data replaces same-id rules; everything else is preserved."""
-    generated_ids = {str(rule.get("id")) for rule in generated}
-    kept = [rule for rule in existing if str(rule.get("id")) not in generated_ids]
-    merged = kept + generated
+    """Merge generated data over existing rules; nothing is ever deleted.
+
+    Same-id rules are replaced by the generated version *unless* the existing
+    entry knows exact fixed builds (curated from vendor advisories) while the
+    generated one only knows ``affected_upto`` bounds — curated precision wins.
+    """
+    generated_by_id = {str(rule.get("id")): rule for rule in generated}
+    existing_ids = set()
+    merged: list[dict] = []
+    for old in existing:
+        rule_id = str(old.get("id"))
+        existing_ids.add(rule_id)
+        new = generated_by_id.get(rule_id)
+        if new is None:
+            merged.append(old)
+        elif _precision(old) > _precision(new):
+            merged.append(old)  # keep the more precise curated entry
+        else:
+            merged.append(new)
+    merged.extend(rule for rule in generated if str(rule.get("id")) not in existing_ids)
     merged.sort(key=lambda rule: str(rule.get("id", "")))
     return merged
 

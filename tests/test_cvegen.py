@@ -202,6 +202,39 @@ def test_merge_preserves_curated_and_replaces_same_id():
     assert merged[0]["title"] == "new from NVD"
 
 
+def test_merge_keeps_curated_entry_when_it_is_more_precise():
+    curated = {
+        "id": "PA-CVE-2024-3400",
+        "title": "curated",
+        "affected": [{"lines": ["10.2"], "fixed_in": "10.2.9-h1"}],
+    }
+    nvd_upto = {
+        "id": "PA-CVE-2024-3400",
+        "title": "from nvd",
+        "affected": [{"lines": ["10.2"], "affected_upto": "10.2.8"}],
+    }
+    merged = generate.merge_rules([curated], [nvd_upto])
+    assert merged[0]["title"] == "curated"
+
+
+def test_merge_prefers_generated_when_equally_or_more_precise():
+    curated = {
+        "id": "PA-CVE-2024-0012",
+        "title": "curated",
+        "affected": [{"lines": ["10.2"], "fixed_in": "10.2.12-h2"}],
+    }
+    nvd_fixed = {
+        "id": "PA-CVE-2024-0012",
+        "title": "from nvd",
+        "affected": [
+            {"lines": ["10.2"], "fixed_in": "10.2.12-h2"},
+            {"lines": ["11.0"], "fixed_in": "11.0.5-h1"},
+        ],
+    }
+    merged = generate.merge_rules([curated], [nvd_fixed])
+    assert merged[0]["title"] == "from nvd"
+
+
 def test_write_pack_validates_and_sets_metadata(tmp_path):
     rule, _ = sources.build_rule(cve_with_range(), ["pan-os"], "PA", "2026-10-28")
     path = tmp_path / "paloalto-cve.yaml"
