@@ -243,7 +243,10 @@ CVE/version checks live in dedicated, machine-refreshed packs under
 `src/firewall_badger/vendors/cve/` (`cisco_ftd-cve.yaml`, `paloalto-cve.yaml`),
 separate from the hand-written behavioural packs. Each pack declares a `data_as_of`
 date and each CVE entry records its `source` URL, `retrieved` date and CISA **KEV**
-(known-exploited) membership, which is shown as a badge in reports.
+(known-exploited) membership, which is shown as a badge in reports. Generated rules
+keep stable ids (`PA-CVE-…`, `FTD-CVE-…`); a refresh replaces a curated entry only
+when NVD is at least as precise — entries with exact fixed builds are preferred over
+`affected_upto` bounds.
 
 ### How updates flow
 
