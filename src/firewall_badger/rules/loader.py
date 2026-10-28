@@ -193,10 +193,21 @@ def _lint_semantics(data: dict[str, Any]) -> list[str]:
                 )
             for spec in affected:
                 fixed_in = spec.get("fixed_in")
-                if not spec.get("eol") and not fixed_in:
-                    issues.append(f"{rule_id}: affected entry needs 'fixed_in' unless marked eol: true")
-                if fixed_in and try_parse_version(str(fixed_in)) is None:
-                    issues.append(f"{rule_id}: fixed_in is not a parsable version: {fixed_in!r}")
+                upto = spec.get("affected_upto")
+                if spec.get("eol"):
+                    continue
+                if not fixed_in and not upto:
+                    issues.append(
+                        f"{rule_id}: affected entry needs 'fixed_in' or 'affected_upto' "
+                        "unless marked eol: true"
+                    )
+                if fixed_in and upto:
+                    issues.append(
+                        f"{rule_id}: affected entry cannot have both 'fixed_in' and 'affected_upto'"
+                    )
+                for key, value in (("fixed_in", fixed_in), ("affected_upto", upto)):
+                    if value is not None and try_parse_version(str(value)) is None:
+                        issues.append(f"{rule_id}: {key} is not a parsable version: {value!r}")
     return issues
 
 

@@ -127,6 +127,7 @@
           "items": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)*$"}
         },
         "fixed_in": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)*(-h[0-9]+|b[0-9]+)?$"},
+        "affected_upto": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)*(-h[0-9]+|b[0-9]+)?$"},
         "eol": {"type": "boolean"}
       }
     },

@@ -2,6 +2,8 @@ import yaml
 
 from firewall_badger.cvegen import generate, sources
 
+PAN_PREFIX = "cpe:2.3:o:paloaltonetworks:pan-os"
+
 
 def cve_with_range(
     cve_id="CVE-2024-9999",
@@ -28,13 +30,28 @@ def cve_with_range(
     }
 
 
+def cve_with_enumerated_versions(cve_id="CVE-2024-7777", versions=("7.2.1", "7.2.3", "7.3.0")):
+    matches = [
+        {
+            "criteria": f"cpe:2.3:a:palo_alto_networks:pan-os:{version}:*:*:*:*:*:*:*",
+            "vulnerable": True,
+        }
+        for version in versions
+    ]
+    return {
+        "id": cve_id,
+        "descriptions": [{"lang": "en", "value": "Enumerated-version test CVE."}],
+        "configurations": [{"nodes": [{"cpeMatch": matches}]}],
+    }
+
+
 def test_parse_kev():
     payload = {"vulnerabilities": [{"cveID": "CVE-2024-3400"}, {"cveID": "CVE-2024-0012"}]}
     assert set(sources.parse_kev(payload)) == {"CVE-2024-3400", "CVE-2024-0012"}
 
 
 def test_affected_ranges_single_line():
-    affected, warnings = sources.affected_ranges(cve_with_range(), "pan-os")
+    affected, warnings = sources.affected_ranges(cve_with_range(), ["pan-os"])
     assert affected == [{"lines": ["10.2"], "fixed_in": "10.2.9-h1"}]
     assert warnings == []
 
@@ -47,13 +64,13 @@ def test_affected_ranges_other_products_ignored():
             "vulnerable": True,
         }
     ]
-    affected, _ = sources.affected_ranges(cve_with_range(criteria_extra=extra), "pan-os")
+    affected, _ = sources.affected_ranges(cve_with_range(criteria_extra=extra), ["pan-os"])
     assert affected == [{"lines": ["10.2"], "fixed_in": "10.2.9-h1"}]
 
 
 def test_affected_ranges_spanning_lines_skipped():
     affected, warnings = sources.affected_ranges(
-        cve_with_range(start="9.1.0", end="10.2.9-h1"), "pan-os"
+        cve_with_range(start="9.1.0", end="10.2.9-h1"), ["pan-os"]
     )
     assert affected == []
     assert any("spans release lines" in w for w in warnings)
@@ -68,7 +85,7 @@ def test_affected_ranges_no_upper_bound_skipped():
                     {
                         "cpeMatch": [
                             {
-                                "criteria": "cpe:2.3:a:palo_alto_networks:pan-os:10.2.6:*:*:*:*:*:*:*",
+                                "criteria": "cpe:2.3:a:palo_alto_networks:pan-os:-:*:*:*:*:*:*:*",
                                 "vulnerable": True,
                             }
                         ]
@@ -77,9 +94,9 @@ def test_affected_ranges_no_upper_bound_skipped():
             }
         ],
     }
-    affected, warnings = sources.affected_ranges(cve, "pan-os")
+    affected, warnings = sources.affected_ranges(cve, ["pan-os"])
     assert affected == []
-    assert any("upper bound" in w for w in warnings)
+    assert any("without version information" in w for w in warnings)
 
 
 def test_lowest_fixed_version_wins_per_line():
@@ -91,13 +108,72 @@ def test_lowest_fixed_version_wins_per_line():
             "vulnerable": True,
         }
     ]
-    affected, _ = sources.affected_ranges(cve_with_range(criteria_extra=extra), "pan-os")
+    affected, _ = sources.affected_ranges(cve_with_range(criteria_extra=extra), ["pan-os"])
     # lowest fixed (widest flagged range) is kept for safety
     assert affected == [{"lines": ["10.2"], "fixed_in": "10.2.4"}]
 
 
+def test_enumerated_versions_become_affected_upto():
+    affected, _ = sources.affected_ranges(cve_with_enumerated_versions(), ["pan-os"])
+    assert affected == [
+        {"lines": ["7.2"], "affected_upto": "7.2.3"},  # highest enumerated on the line
+        {"lines": ["7.3"], "affected_upto": "7.3.0"},
+    ]
+
+
+def test_range_beats_enumerated_on_same_line():
+    cve = cve_with_enumerated_versions(versions=("7.2.1", "7.2.3"))
+    cve["configurations"][0]["nodes"][0]["cpeMatch"].append(
+        {
+            "criteria": "cpe:2.3:a:palo_alto_networks:pan-os:*:*:*:*:*:*:*:*",
+            "versionStartIncluding": "7.2.0",
+            "versionEndExcluding": "7.2.5",
+            "vulnerable": True,
+        }
+    )
+    affected, _ = sources.affected_ranges(cve, ["pan-os"])
+    assert affected == [{"lines": ["7.2"], "fixed_in": "7.2.5"}]
+
+
+def test_nested_configuration_children_are_walked():
+    cve = {
+        "id": "CVE-2024-6666",
+        "configurations": [
+            {
+                "nodes": [
+                    {
+                        "operator": "AND",
+                        "children": [
+                            {
+                                "cpeMatch": [
+                                    {
+                                        "criteria": "cpe:2.3:a:palo_alto_networks:pan-os:*:*:*:*:*:*:*:*",
+                                        "versionStartIncluding": "10.2.0",
+                                        "versionEndExcluding": "10.2.9",
+                                        "vulnerable": True,
+                                    }
+                                ]
+                            }
+                        ],
+                    }
+                ]
+            }
+        ],
+    }
+    affected, _ = sources.affected_ranges(cve, ["pan-os"])
+    assert affected == [{"lines": ["10.2"], "fixed_in": "10.2.9"}]
+
+
+def test_unparsable_versions_skipped():
+    affected, warnings = sources.affected_ranges(
+        cve_with_enumerated_versions(versions=("9.12(4)14",)), ["pan-os"]
+    )
+    assert affected == []
+    assert any("unsupported enumerated version" in w for w in warnings)
+
+
 def test_build_rule_shape():
-    rule, warnings = sources.build_rule(cve_with_range(), "pan-os", "PA", "2026-10-28")
+    rule, warnings = sources.build_rule(cve_with_range(), ["pan-os"], "PA", "2026-10-28")
     assert warnings == []
     assert rule["id"] == "PA-CVE-2024-9999"
     assert rule["type"] == "version"
@@ -109,7 +185,7 @@ def test_build_rule_shape():
 
 
 def test_build_rule_without_ranges_returns_none():
-    rule, warnings = sources.build_rule({"id": "CVE-2024-0001"}, "pan-os", "PA", "2026-10-28")
+    rule, warnings = sources.build_rule({"id": "CVE-2024-0001"}, ["pan-os"], "PA", "2026-10-28")
     assert rule is None
     assert warnings
 
@@ -127,7 +203,7 @@ def test_merge_preserves_curated_and_replaces_same_id():
 
 
 def test_write_pack_validates_and_sets_metadata(tmp_path):
-    rule, _ = sources.build_rule(cve_with_range(), "pan-os", "PA", "2026-10-28")
+    rule, _ = sources.build_rule(cve_with_range(), ["pan-os"], "PA", "2026-10-28")
     path = tmp_path / "paloalto-cve.yaml"
     generate.write_pack(path, "paloalto", [rule], "2026-10-28")
 
@@ -141,12 +217,24 @@ def test_write_pack_validates_and_sets_metadata(tmp_path):
     assert pack.rules[0].id == "PA-CVE-2024-9999"
 
 
+def test_write_pack_accepts_affected_upto(tmp_path):
+    rule, _ = sources.build_rule(
+        cve_with_enumerated_versions(), ["pan-os"], "PA", "2026-10-28"
+    )
+    path = tmp_path / "paloalto-cve.yaml"
+    generate.write_pack(path, "paloalto", [rule], "2026-10-28")
+    from firewall_badger.rules import load_pack
+
+    pack = load_pack(path)
+    assert pack.rules[0].affected[0]["affected_upto"] == "7.2.3"
+
+
 def test_refresh_merges_and_flags_kev(tmp_path, monkeypatch):
     out = tmp_path / "out"
     # seed an existing curated pack that must survive the refresh
     curated, _ = sources.build_rule(
         cve_with_range(cve_id="CVE-2020-0001", start="9.1.0", end="9.1.9"),
-        "pan-os", "PA", "2026-01-01",
+        ["pan-os"], "PA", "2026-01-01",
     )
     generate.write_pack(out / "paloalto-cve.yaml", "paloalto", [curated], "2026-01-01")
 
@@ -155,7 +243,7 @@ def test_refresh_merges_and_flags_kev(tmp_path, monkeypatch):
 
     results = generate.refresh(
         out,
-        cpes={"paloalto": sources.DEFAULT_CPES["paloalto"]},
+        cpe_prefixes={"paloalto": [PAN_PREFIX]},
         today="2026-10-28",
         log=lambda _msg: None,
     )
@@ -171,11 +259,38 @@ def test_refresh_merges_and_flags_kev(tmp_path, monkeypatch):
     assert doc["pack"]["data_as_of"] == "2026-10-28"
 
 
+def test_refresh_merges_multiple_cpe_prefixes(tmp_path, monkeypatch):
+    out = tmp_path / "out"
+    calls = []
+
+    def fake_fetch(prefix, api_key=None):
+        calls.append(prefix)
+        if prefix.endswith("b"):
+            return [cve_with_range(cve_id="CVE-2024-1111")]
+        return [cve_with_range(cve_id="CVE-2024-2222")]
+
+    monkeypatch.setattr(generate, "fetch_kev", lambda: {})
+    monkeypatch.setattr(generate, "fetch_nvd", fake_fetch)
+
+    results = generate.refresh(
+        out,
+        cpe_prefixes={"paloalto": ["cpe:2.3:o:paloaltonetworks:pan-os", "cpe:2.3:a:x:pan-os:b"]},
+        nvd_key="test-key",  # avoids the unauthenticated request throttle
+        today="2026-10-28",
+        log=lambda _m: None,
+    )
+    assert results["paloalto"]["generated"] == 2
+    assert len(calls) == 2
+    doc = yaml.safe_load((out / "paloalto-cve.yaml").read_text())
+    ids = {rule["id"] for rule in doc["rules"]}
+    assert {"PA-CVE-2024-1111", "PA-CVE-2024-2222"} <= ids
+
+
 def test_refresh_keeps_pack_when_nvd_fails(tmp_path, monkeypatch):
     out = tmp_path / "out"
     curated, _ = sources.build_rule(
         cve_with_range(cve_id="CVE-2020-0002", start="9.1.0", end="9.1.9"),
-        "pan-os", "PA", "2026-01-01",
+        ["pan-os"], "PA", "2026-01-01",
     )
     generate.write_pack(out / "paloalto-cve.yaml", "paloalto", [curated], "2026-01-01")
     original = (out / "paloalto-cve.yaml").read_bytes()
@@ -188,7 +303,7 @@ def test_refresh_keeps_pack_when_nvd_fails(tmp_path, monkeypatch):
     monkeypatch.setattr(generate, "fetch_nvd", boom)
 
     results = generate.refresh(
-        out, cpes={"paloalto": sources.DEFAULT_CPES["paloalto"]}, today="2026-10-28", log=lambda _m: None
+        out, cpe_prefixes={"paloalto": [PAN_PREFIX]}, today="2026-10-28", log=lambda _m: None
     )
     assert results["paloalto"]["generated"] == 0
     assert (out / "paloalto-cve.yaml").read_bytes() == original  # untouched

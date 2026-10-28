@@ -2,25 +2,40 @@
 
 The network functions are thin wrappers around urllib; all conversion logic is
 pure so it can be unit-tested against recorded payloads without network access.
+
+NVD notes that shaped this module (verified against the live API):
+  * Cisco and PAN-OS advisories are frequently encoded as *enumerated specific
+    versions* in the CPE criteria rather than version-range attributes. Such
+    matches cannot yield a "fixed in" version, so they become ``affected_upto``
+    entries (highest known-affected version on a release line).
+  * Cisco has used several CPE product names for FTD over time; multiple
+    versionless CPE prefixes are queried per vendor and merged by CVE id.
+  * Version strings that do not match the rule-pack schema format (e.g. Cisco
+    ``9.12(4)14``) are skipped rather than written into packs.
 """
 
 from __future__ import annotations
 
 import json
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Optional
+from typing import Any, Iterator, Optional
 
-from .._version import try_parse_version
+from .._version import parse_strict_version, try_parse_version
 
 KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 NVD_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 
-# Default product CPEs queried by the scheduled refresh.
-DEFAULT_CPES = {
-    "cisco_ftd": "cpe:2.3:a:cisco:firepower_threat_defense:*:*:*:*:*:*:*:*",
-    "paloalto": "cpe:2.3:a:palo_alto_networks:pan-os:*:*:*:*:*:*:*:*",
+# Versionless CPE prefixes queried per vendor (virtualMatchString).
+DEFAULT_CPE_PREFIXES = {
+    "cisco_ftd": [
+        "cpe:2.3:*:cisco:secure_firewall_threat_defense",
+        "cpe:2.3:*:cisco:firepower_threat_defense",
+        "cpe:2.3:*:cisco:firepower_threat_defense_virtual",
+    ],
+    "paloalto": ["cpe:2.3:o:paloaltonetworks:pan-os"],
 }
 
 # Rule-id prefixes per vendor (kept stable so curated entries and generated
@@ -28,6 +43,9 @@ DEFAULT_CPES = {
 VENDOR_PREFIX = {"cisco_ftd": "FTD", "paloalto": "PA"}
 
 USER_AGENT = "firewall-badger-cvegen"
+
+# Without an API key NVD allows 5 requests / 30s; space requests accordingly.
+NVD_MIN_INTERVAL = 7.5
 
 
 class SourceError(Exception):
@@ -52,22 +70,28 @@ def fetch_kev(timeout: int = 60) -> dict[str, dict]:
 
 
 def fetch_nvd(
-    cpe: str,
+    cpe_prefix: str,
     api_key: Optional[str] = None,
     timeout: int = 90,
     page_size: int = 2000,
 ) -> list[dict]:
-    """Fetch all CVEs matching a CPE, following NVD API pagination."""
+    """Fetch all CVEs matching a versionless CPE prefix (paginated)."""
     headers = {"User-Agent": USER_AGENT}
     if api_key:
         headers["apiKey"] = api_key
     vulns: list[dict] = []
     start = 0
+    last_request = 0.0
     while True:
+        if api_key is None and last_request:
+            wait = NVD_MIN_INTERVAL - (time.monotonic() - last_request)
+            if wait > 0:
+                time.sleep(wait)
         query = urllib.parse.urlencode(
-            {"cpeName": cpe, "startIndex": start, "resultsPerPage": page_size}
+            {"virtualMatchString": cpe_prefix, "startIndex": start, "resultsPerPage": page_size}
         )
         payload = fetch_json(f"{NVD_URL}?{query}", headers, timeout)
+        last_request = time.monotonic()
         page = payload.get("vulnerabilities") or []
         for item in page:
             if isinstance(item, dict) and isinstance(item.get("cve"), dict):
@@ -98,6 +122,10 @@ def product_from_cpe(cpe: str) -> str:
     if len(parts) < 5:
         raise ValueError(f"not a CPE 2.3 string: {cpe!r}")
     return parts[4]
+
+
+def products_from_prefixes(prefixes: list[str]) -> list[str]:
+    return [product_from_cpe(prefix) for prefix in prefixes]
 
 
 def line_of(version: tuple[int, ...]) -> str:
@@ -143,67 +171,113 @@ def _short_summary(text: str, limit: int = 140) -> str:
     return text[: limit - 1].rsplit(" ", 1)[0] + "\u2026"
 
 
-def affected_ranges(cve: dict, product: str) -> tuple[list[dict], list[str]]:
-    """Map NVD CPE matches onto our ``lines``/``fixed_in`` model.
+def _iter_cpe_matches(node: dict) -> Iterator[dict]:
+    """Yield cpeMatch entries, descending into nested configuration children."""
+    for match in node.get("cpeMatch") or []:
+        if isinstance(match, dict):
+            yield match
+    for child in node.get("children") or []:
+        if isinstance(child, dict):
+            yield from _iter_cpe_matches(child)
 
-    Only ranges that (a) have an upper bound and (b) start on the same release
-    line where they end are representable precisely; anything else is skipped
-    with a warning rather than guessed at. When a line appears with several
-    disjoint ranges, the *lowest* fixed version is kept so the flagged range is
-    the widest (fail-safe: better to over-flag than miss affected versions).
+
+def _all_cpe_matches(cve: dict) -> Iterator[dict]:
+    for config in cve.get("configurations") or []:
+        if not isinstance(config, dict):
+            continue
+        for node in config.get("nodes") or []:
+            if isinstance(node, dict):
+                yield from _iter_cpe_matches(node)
+
+
+def affected_ranges(cve: dict, products: list[str]) -> tuple[list[dict], list[str]]:
+    """Map NVD CPE matches onto our ``lines`` / ``fixed_in`` / ``affected_upto`` model.
+
+    - Explicit version ranges (``versionEndExcluding`` etc.) become
+      ``fixed_in``; ranges that span release lines are skipped rather than
+      guessed, and when a line has several ranges the *lowest* fixed version
+      is kept (widest flagged range = fail-safe).
+    - Enumerated concrete versions in the CPE criteria become
+      ``affected_upto`` equal to the highest known-affected version on that
+      line. If the same line also has an explicit range, ``fixed_in`` wins.
+    - Anything without usable version information is skipped with a warning.
     """
-    per_line: dict[str, tuple[str, tuple[int, ...]]] = {}
+    per_line: dict[str, dict[str, Any]] = {}
     warnings: list[str] = []
     cve_id = str(cve.get("id", "?"))
-    for config in cve.get("configurations") or []:
-        for node in config.get("nodes") or []:
-            for match in node.get("cpeMatch") or []:
-                criteria = str(match.get("criteria", ""))
-                if f":{product}:" not in criteria:
+    seen_warnings: set[str] = set()
+
+    def warn(message: str) -> None:
+        if message not in seen_warnings and len(seen_warnings) < 5:
+            seen_warnings.add(message)
+            warnings.append(message)
+
+    for match in _all_cpe_matches(cve):
+        criteria = str(match.get("criteria", ""))
+        if not any(f":{product}:" in criteria for product in products):
+            continue
+        if not match.get("vulnerable", True):
+            continue
+
+        end = match.get("versionEndExcluding") or match.get("versionEndIncluding")
+        start = match.get("versionStartIncluding") or match.get("versionStartExcluding")
+
+        if end:
+            end_key = parse_strict_version(str(end))
+            if end_key is None:
+                warn(f"{cve_id}: unsupported upper-bound version {end!r} skipped")
+                continue
+            line = line_of(end_key)
+            if start:
+                start_key = parse_strict_version(str(start))
+                if start_key is None:
+                    warn(f"{cve_id}: unsupported lower-bound version {start!r} skipped")
                     continue
-                if not match.get("vulnerable", True):
+                if line_of(start_key) != line:
+                    warn(f"{cve_id}: range {start}-{end} spans release lines, skipped")
                     continue
-                end = match.get("versionEndExcluding") or match.get("versionEndIncluding")
-                start = match.get("versionStartIncluding") or match.get("versionStartExcluding")
-                if not end:
-                    warnings.append(f"{cve_id}: CPE match without an upper bound skipped")
-                    continue
-                end_key = try_parse_version(str(end))
-                if end_key is None:
-                    warnings.append(f"{cve_id}: unparsable upper bound {end!r}")
-                    continue
-                line = line_of(end_key)
-                if start:
-                    start_key = try_parse_version(str(start))
-                    if start_key is None:
-                        warnings.append(f"{cve_id}: unparsable lower bound {start!r}")
-                        continue
-                    if line_of(start_key) != line:
-                        warnings.append(
-                            f"{cve_id}: range {start}-{end} spans release lines, skipped"
-                        )
-                        continue
-                text = str(end).strip()
-                current = per_line.get(line)
-                if current is None or end_key < current[1]:
-                    per_line[line] = (text, end_key)
-    affected = [
-        {"lines": [line], "fixed_in": fixed}
-        for line, (fixed, _key) in sorted(per_line.items(), key=lambda kv: try_parse_version(kv[0]) or ())
-    ]
+            slot = per_line.setdefault(line, {"fixed": None, "upto": None})
+            current = slot["fixed"]
+            if current is None or end_key < current[1]:
+                slot["fixed"] = (str(end).strip(), end_key)
+            continue
+
+        # Enumerated concrete version in the CPE criteria?
+        parts = criteria.split(":")
+        version_field = parts[5] if len(parts) > 5 else ""
+        if version_field and version_field not in ("-", "*", ""):
+            version_key = parse_strict_version(version_field)
+            if version_key is None:
+                warn(f"{cve_id}: unsupported enumerated version {version_field!r} skipped")
+                continue
+            line = line_of(version_key)
+            slot = per_line.setdefault(line, {"fixed": None, "upto": None})
+            current = slot["upto"]
+            if current is None or version_key > current[1]:
+                slot["upto"] = (version_field, version_key)
+            continue
+
+        warn(f"{cve_id}: CPE match without version information skipped")
+
+    affected: list[dict] = []
+    for line, slot in sorted(per_line.items(), key=lambda kv: try_parse_version(kv[0]) or ()):
+        if slot["fixed"]:
+            affected.append({"lines": [line], "fixed_in": slot["fixed"][0]})
+        elif slot["upto"]:
+            affected.append({"lines": [line], "affected_upto": slot["upto"][0]})
     return affected, warnings
 
 
 def build_rule(
-    cve: dict, product: str, prefix: str, retrieved: str
+    cve: dict, products: list[str], prefix: str, retrieved: str
 ) -> tuple[Optional[dict], list[str]]:
     """Convert one NVD CVE object into a version rule dict (or None)."""
     cve_id = str(cve.get("id", ""))
     if not cve_id.startswith("CVE-"):
         return None, [f"skipping non-CVE id {cve_id!r}"]
-    affected, warnings = affected_ranges(cve, product)
+    affected, warnings = affected_ranges(cve, products)
     if not affected:
-        warnings.append(f"{cve_id}: no usable version ranges for product {product}")
+        warnings.append(f"{cve_id}: no usable version ranges for products {products}")
         return None, warnings
     score = cvss_score(cve)
     description = _english_description(cve) or f"See {cve_id} for details."

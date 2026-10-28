@@ -212,7 +212,10 @@ Rules without port information (e.g. PAN-OS `application-default`) are deliberat
 
 Version comparison understands `7.2.5.4` (Cisco builds) and `10.2.9-h1` (PAN-OS
 hotfixes, which sort *after* the base release). For unsupported software lines use
-`eol: true` instead of `fixed_in`.
+`eol: true` instead of `fixed_in`. When upstream data only enumerates the affected
+versions without naming a fixed build (common in NVD for Cisco/PAN-OS), an entry uses
+`affected_upto` (highest known-afflicted version on the line) instead of `fixed_in`,
+and the report says the fix level was not published.
 
 > **Important:** the bundled CVE data is a *curated static snapshot* (see each pack's
 > description). Always verify affected versions and fixes against current vendor
@@ -260,13 +263,16 @@ daily  ┌ GitHub Action: cve-refresh ──────────────
 ```
 
 - **Refresh** (`.github/workflows/cve-refresh.yml`, daily cron + manual dispatch) runs
-  `python -m firewall_badger.cvegen refresh`, which pulls NVD API 2.0 (CVSS + affected
-  version ranges) and the CISA KEV catalog, converts NVD ranges into the
-  `lines`/`fixed_in` model, and **merges** with the existing packs. Entries are
-  append/update-only: a failed or partial fetch can never delete data, and curated
-  vendor-advisory entries are preserved unless NVD returns the same CVE. Ranges that
-  cross release lines cannot be expressed precisely and are skipped (never guessed).
-  The workflow validates every pack and opens a PR for review.
+  `python -m firewall_badger.cvegen refresh`, which queries several versionless CPE
+  prefixes per vendor (Cisco has used multiple FTD product names; PAN-OS lives under
+  `paloaltonetworks:pan-os`), pulls CVSS scores and the CISA KEV catalog, and
+  **merges** the converted data into the existing packs. NVD encodes much of the
+  Cisco/PAN-OS data as enumerated affected versions rather than ranges, so entries
+  become `fixed_in` when a range is available and `affected_upto` otherwise; ranges
+  spanning release lines and unparseable version strings are skipped (never guessed).
+  Entries are append/update-only: a failed or partial fetch can never delete data, and
+  curated vendor-advisory entries are preserved unless NVD returns the same CVE. The
+  workflow validates every pack and opens a PR for review.
 - **Publish** (`.github/workflows/cve-channel.yml`) builds the channel directory
   (`packs/` + `manifest.json` with sizes and SHA-256s), pushes it to the `cve-data`
   branch and attaches a `cve-channel.zip` to a dated release.

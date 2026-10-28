@@ -12,6 +12,6 @@ Run as::
 """
 
 from .generate import merge_rules, refresh, write_pack
-from .sources import DEFAULT_CPES, VENDOR_PREFIX, SourceError
+from .sources import DEFAULT_CPE_PREFIXES, VENDOR_PREFIX, SourceError
 
-__all__ = ["DEFAULT_CPES", "VENDOR_PREFIX", "SourceError", "merge_rules", "refresh", "write_pack"]
+__all__ = ["DEFAULT_CPE_PREFIXES", "VENDOR_PREFIX", "SourceError", "merge_rules", "refresh", "write_pack"]

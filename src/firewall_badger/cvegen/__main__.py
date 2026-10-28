@@ -13,7 +13,7 @@ from pathlib import Path
 
 from ..channel import ChannelError, build_channel
 from .generate import refresh
-from .sources import DEFAULT_CPES
+from .sources import DEFAULT_CPE_PREFIXES
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -34,7 +34,8 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=[],
         metavar="VENDOR=CPE",
-        help="vendor=CPE2.3 mapping to refresh (repeatable; defaults to known products)",
+        help="vendor=CPE2.3-prefix to refresh (repeatable; adds to the built-in "
+        "per-vendor prefixes)",
     )
     p_refresh.add_argument("--no-kev", action="store_true", help="skip CISA KEV enrichment")
     p_refresh.add_argument(
@@ -51,15 +52,15 @@ def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
 
     if args.command == "refresh":
-        cpes = dict(DEFAULT_CPES)
+        cpes = {vendor: list(prefixes) for vendor, prefixes in DEFAULT_CPE_PREFIXES.items()}
         for raw in args.cpe:
             vendor, _, cpe = raw.partition("=")
             if not vendor or not cpe:
                 raise SystemExit(f"invalid --cpe {raw!r}; expected VENDOR=CPE2.3")
-            cpes[vendor] = cpe
+            cpes.setdefault(vendor, []).append(cpe)
         results = refresh(
             Path(args.out),
-            cpes=cpes,
+            cpe_prefixes=cpes,
             nvd_key=args.nvd_key,
             use_kev=not args.no_kev,
         )

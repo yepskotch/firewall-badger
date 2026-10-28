@@ -123,3 +123,40 @@ def test_vendor_pack_isolation(packs):
     device = Device(vendor="cisco_ftd", source_format="ftd_cli")
     findings, _ = Evaluator(packs).evaluate(device)
     assert not [f for f in findings if f.rule_id.startswith("PA-")]
+
+
+def test_affected_upto_flags_known_affected_versions(tmp_path):
+    import yaml
+
+    from firewall_badger.rules import load_pack
+
+    doc = {
+        "schema_version": 1,
+        "pack": {"name": "Test", "vendor": "paloalto"},
+        "rules": [
+            {
+                "id": "TEST-UPTO",
+                "type": "version",
+                "title": "enumerated affected versions",
+                "severity": "high",
+                "match": {},
+                "cves": [{"id": "CVE-2099-1234"}],
+                "affected": [{"lines": ["7.2"], "affected_upto": "7.2.4"}],
+            }
+        ],
+    }
+    path = tmp_path / "test.yaml"
+    path.write_text(yaml.safe_dump(doc))
+    pack = load_pack(path)
+
+    affected = Device(vendor="paloalto", source_format="panos_set", version="7.2.3")
+    findings, _ = Evaluator([pack]).evaluate(affected)
+    assert "TEST-UPTO" in finding_ids(findings)
+
+    fixed = Device(vendor="paloalto", source_format="panos_set", version="7.2.5")
+    findings, _ = Evaluator([pack]).evaluate(fixed)
+    assert "TEST-UPTO" not in finding_ids(findings)
+
+    other_line = Device(vendor="paloalto", source_format="panos_set", version="7.3.0")
+    findings, _ = Evaluator([pack]).evaluate(other_line)
+    assert "TEST-UPTO" not in finding_ids(findings)

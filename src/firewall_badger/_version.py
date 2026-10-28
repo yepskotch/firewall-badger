@@ -11,6 +11,10 @@ from typing import Optional
 
 _RE = re.compile(r"^v?(\d+(?:\.\d+)*)(?:[-._]?(?:h|b|build|hotfix)[._-]?(\d+))?", re.IGNORECASE)
 
+# Strict form accepted by the rule-pack schema (used when *writing* packs, so
+# generated data can never fail validation): digits, dots, optional -hN / bN.
+_STRICT_RE = re.compile(r"^(\d+(?:\.\d+)*)(?:-h(\d+)|b(\d+))?$")
+
 
 def try_parse_version(version: str) -> Optional[tuple[int, ...]]:
     """Parse a version string into a comparable tuple, or None if unparsable."""
@@ -23,6 +27,23 @@ def try_parse_version(version: str) -> Optional[tuple[int, ...]]:
     if m.group(2):
         # hotfix/build suffix sorts after the plain release (10.2.9-h1 > 10.2.9)
         parts.append(int(m.group(2)))
+    return tuple(parts)
+
+
+def parse_strict_version(version: str) -> Optional[tuple[int, ...]]:
+    """Parse a version only if it matches the schema's strict format.
+
+    Used by the CVE generator: rejects e.g. Cisco ``9.12(4)14`` so generated
+    packs stay schema-valid instead of failing validation later.
+    """
+    if version is None:
+        return None
+    m = _STRICT_RE.match(str(version).strip())
+    if not m:
+        return None
+    parts = [int(x) for x in m.group(1).split(".")]
+    if m.group(2) or m.group(3):
+        parts.append(int(m.group(2) or m.group(3)))
     return tuple(parts)
 
 

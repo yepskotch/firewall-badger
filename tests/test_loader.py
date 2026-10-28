@@ -65,6 +65,43 @@ def test_validate_duplicate_ids():
     assert any("duplicate rule id" in i for i in issues)
 
 
+def test_validate_version_rule_accepts_affected_upto():
+    good = {
+        "schema_version": 1,
+        "pack": {"name": "X", "vendor": "paloalto"},
+        "rules": [
+            {
+                "id": "TEST-UPTO-OK",
+                "type": "version",
+                "title": "x",
+                "severity": "high",
+                "cves": [{"id": "CVE-2020-1234"}],
+                "affected": [{"lines": ["7.2"], "affected_upto": "7.2.4"}],
+            }
+        ],
+    }
+    assert validate_pack_data(good) == []
+
+
+def test_validate_version_rule_rejects_both_bounds():
+    bad = {
+        "schema_version": 1,
+        "pack": {"name": "X", "vendor": "paloalto"},
+        "rules": [
+            {
+                "id": "TEST-BOTH",
+                "type": "version",
+                "title": "x",
+                "severity": "high",
+                "cves": [{"id": "CVE-2020-1234"}],
+                "affected": [{"lines": ["7.2"], "fixed_in": "7.2.5", "affected_upto": "7.2.4"}],
+            }
+        ],
+    }
+    issues = validate_pack_data(bad)
+    assert any("cannot have both" in issue for issue in issues)
+
+
 def test_validate_version_rule_needs_fixed_or_eol():
     bad = {
         "schema_version": 1,

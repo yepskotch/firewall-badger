@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from datetime import date
 from pathlib import Path
 from typing import Callable, Optional
@@ -9,13 +10,14 @@ from typing import Callable, Optional
 import yaml
 
 from .sources import (
-    DEFAULT_CPES,
+    DEFAULT_CPE_PREFIXES,
+    NVD_MIN_INTERVAL,
     SourceError,
     VENDOR_PREFIX,
     build_rule,
     fetch_kev,
     fetch_nvd,
-    product_from_cpe,
+    products_from_prefixes,
 )
 
 VENDOR_LABEL = {"cisco_ftd": "Cisco FTD", "paloalto": "Palo Alto PAN-OS"}
@@ -73,7 +75,7 @@ def _read_existing(path: Path) -> list[dict]:
 
 def refresh(
     out_dir: Path,
-    cpes: Optional[dict[str, str]] = None,
+    cpe_prefixes: Optional[dict[str, list[str]]] = None,
     nvd_key: Optional[str] = None,
     use_kev: bool = True,
     today: Optional[str] = None,
@@ -81,7 +83,10 @@ def refresh(
 ) -> dict[str, dict[str, int]]:
     """Refresh one generated CVE pack per vendor. Returns per-vendor stats."""
     out_dir = Path(out_dir)
-    cpes = dict(cpes or DEFAULT_CPES)
+    cpe_prefixes = {
+        vendor: list(prefixes)
+        for vendor, prefixes in (cpe_prefixes or DEFAULT_CPE_PREFIXES).items()
+    }
     today = today or date.today().isoformat()
 
     kev: dict[str, dict] = {}
@@ -93,23 +98,39 @@ def refresh(
             log(f"warning: KEV fetch failed ({exc}); continuing without KEV flags")
 
     results: dict[str, dict[str, int]] = {}
-    for vendor, cpe in cpes.items():
-        product = product_from_cpe(cpe)
+    for vendor, prefixes in cpe_prefixes.items():
+        products = products_from_prefixes(prefixes)
         prefix = VENDOR_PREFIX.get(vendor, vendor.upper().replace("_", ""))
         path = out_dir / f"{vendor}-cve.yaml"
         existing = _read_existing(path)
 
-        try:
-            vulns = fetch_nvd(cpe, api_key=nvd_key)
-        except SourceError as exc:
-            log(f"warning: NVD fetch failed for {vendor} ({exc}); keeping existing pack unchanged")
+        # Merge results from every CPE prefix for this vendor by CVE id.
+        vulns: dict[str, dict] = {}
+        fetch_failures = 0
+        for index, cpe_prefix in enumerate(prefixes):
+            if index and nvd_key is None:
+                time.sleep(NVD_MIN_INTERVAL)  # stay within NVD's unauthenticated limit
+            try:
+                for cve in fetch_nvd(cpe_prefix, api_key=nvd_key):
+                    cve_id = str(cve.get("id", ""))
+                    if cve_id:
+                        vulns[cve_id] = cve
+            except SourceError as exc:
+                fetch_failures += 1
+                log(f"warning: NVD fetch failed for {cpe_prefix} ({exc})")
+
+        if not vulns:
+            log(
+                f"warning: no CVE data fetched for {vendor} "
+                f"({fetch_failures} source(s) failed); keeping existing pack unchanged"
+            )
             results[vendor] = {"generated": 0, "kept": len(existing), "skipped": 0}
             continue
 
         generated: list[dict] = []
         skipped = 0
-        for cve in vulns:
-            rule, warnings = build_rule(cve, product, prefix, today)
+        for cve in vulns.values():
+            rule, warnings = build_rule(cve, products, prefix, today)
             if rule is None:
                 skipped += 1
                 for message in warnings:

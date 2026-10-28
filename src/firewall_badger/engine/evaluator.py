@@ -124,10 +124,22 @@ class Evaluator:
                     continue
                 eol = spec.get("eol")
                 fixed = spec.get("fixed_in")
+                upto = spec.get("affected_upto")
                 if eol:
                     reason = f"software line {line} is end-of-life / unsupported"
-                elif fixed and cve.cmp_versions(version, str(fixed)) < 0:
+                elif fixed:
+                    if cve.cmp_versions(version, str(fixed)) >= 0:
+                        continue
                     reason = f"affected by line {line} findings; first fixed in {fixed}"
+                elif upto:
+                    # Upstream enumerated the affected versions but no fixed
+                    # release: flag everything up to the highest known-affected.
+                    if cve.cmp_versions(version, str(upto)) > 0:
+                        continue
+                    reason = (
+                        f"known affected up to {upto} on line {line} "
+                        "(no fixed release recorded in the source data)"
+                    )
                 else:
                     continue
                 out.append(
