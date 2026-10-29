@@ -328,6 +328,9 @@ resources, prints cleanly):
   Each category is grouped by severity, and every finding has a description, CVE chips
   (linked to NVD, with KEV badges), collapsible evidence (raw config lines), remediation
   and references
+- **Full-width layout with navigation** — a sticky sidebar table of contents (with finding
+  counts and scroll-spy highlighting) sits beside the report; on narrow screens it
+  collapses into a "Contents" panel at the top, and it is omitted when printing
 - **Appendices** — full security-rule table (each rule annotated with the checks that
   flagged it), NAT rules, interfaces, management services, parser warnings, rule-pack
   inventory and a disclaimer

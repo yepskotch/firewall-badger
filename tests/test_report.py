@@ -33,6 +33,15 @@ def test_report_renders_panos(examples_dir):
     assert 'id="cat-config"' in html
     # Severity anchors point into the category sections
     assert 'href="#cat-version-critical"' in html or 'href="#cat-filter-critical"' in html
+
+    # Navigation: sticky sidebar TOC (desktop), collapsible TOC (mobile)
+    assert 'class="sidebar"' in html
+    assert '<nav class="toc">' in html
+    assert 'href="#summary"' in html
+    assert 'href="#cat-version"' in html
+    assert 'href="#appendix-rules"' in html
+    assert 'class="toc-mobile"' in html
+    assert "scroll spy" in html.lower()
     # disclaimer present
     assert "Disclaimer" in html
     # counts render
