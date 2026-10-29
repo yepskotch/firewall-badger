@@ -1,9 +1,15 @@
-# 🦡 firewall-badger
+<p align="center"><img src="logo.jpg" width="150" alt="Firewall Badger logo"></p>
+
+# Firewall Badger
+
+**Open-source firewall security auditing** · *Dig deeper. Find the risks.*
 
 An offline security analyzer for **exported firewall configurations**. Point it at
 configuration exports from your firewalls and it produces a self-contained HTML report
 of security findings — no network access, no device connections, no data leaves your
 machine. CVE data can be refreshed on demand from the project's data channel.
+
+> **BADGER** — Baseline Assessment, Detection, Guidance, Evaluation & Remediation
 
 ```
 config file → format detection → parser → normalized model
@@ -12,13 +18,18 @@ config file → format detection → parser → normalized model
 
 ## Features
 
-- **Insecure rule detection** — any/any permit rules, external reachability of insecure
-  services (SMB, Telnet, FTP, RDP, HTTP, SNMP, WinRM, VNC, databases, container APIs …)
-- **Version / CVE assessment** — compares the running software version against
-  per-vendor CVE data (affected release lines, first fixed builds, CVSS scores) that is
-  refreshed on a schedule from NVD + CISA KEV and downloadable via `cve update`
-- **Insecure configuration checks** — management-plane hardening (Telnet/SSH/SNMP),
-  permitted management sources, logging hygiene, banners, NTP, and more
+- **Configuration security analysis** — any/any permit rules, external reachability of
+  insecure services (SMB, Telnet, FTP, RDP, HTTP, SNMP, WinRM, VNC, databases, container
+  APIs …) and appliance misconfigurations (management plane, logging, SNMP, banners)
+- **CVE and software-version assessment** — compares the running software version
+  against per-vendor CVE data (affected release lines, first fixed builds, CVSS scores,
+  CISA KEV flags) refreshed on a schedule from NVD + CISA KEV and downloadable via
+  `cve update`
+- **Multi-vendor firewall auditing** — Cisco FTD (FMC exports and CLI configs) and
+  Palo Alto PAN-OS (XML and `set` exports) today; a new vendor is one parser plus one
+  rule pack, not new engine code
+- **Actionable findings and remediation advice** — every finding carries configuration
+  evidence, a recommendation, references (CVE/CIS/vendor guidance) and a severity
 - **Rule packs as data** — all checks live in per-vendor YAML files, validated against a
   JSON schema. Tune severities, add checks, share packs — never touch the code
 - **Self-contained HTML reports** — executive summary with risk score, findings grouped by

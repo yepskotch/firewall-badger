@@ -34,6 +34,12 @@ def test_report_renders_panos(examples_dir):
     # Severity anchors point into the category sections
     assert 'href="#cat-version-critical"' in html or 'href="#cat-filter-critical"' in html
 
+    # Branding
+    assert "Open-source firewall security auditing" in html
+    assert "Dig deeper. Find the risks." in html
+    assert "Baseline Assessment, Detection, Guidance, Evaluation &amp; Remediation" in html
+    assert "<title>Firewall Badger" in html
+
     # Navigation: sticky sidebar TOC (desktop), collapsible TOC (mobile)
     assert 'class="sidebar"' in html
     assert '<nav class="toc">' in html

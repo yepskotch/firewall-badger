@@ -100,8 +100,8 @@ body {
   margin-bottom: 4px;
 }
 .side-brand .logo { height: 32px; }
-.side-name { font-weight: 700; font-size: 14px; }
-.side-meta { color: var(--muted); font-size: 11.5px; }
+.side-name { font-weight: 700; font-size: 14px; letter-spacing: 0.2px; }
+.side-meta { color: var(--muted); font-size: 11.5px; line-height: 1.3; }
 .toc { display: flex; flex-direction: column; gap: 1px; }
 .toc a {
   display: flex;
@@ -159,7 +159,16 @@ header.report-head {
 }
 .logo { height: 42px; width: auto; display: block; }
 .head-text { flex: 1 1 260px; min-width: 220px; }
-header.report-head h1 { margin: 0 0 4px; font-size: 24px; letter-spacing: 0.2px; }
+.brand-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.1px;
+  color: var(--head-sub);
+  margin-bottom: 4px;
+}
+header.report-head h1 { margin: 0 0 2px; font-size: 24px; letter-spacing: 0.2px; }
+header.report-head .slogan { margin: 0 0 8px; font-style: italic; color: var(--head-sub); }
 header.report-head .sub { color: var(--head-sub); font-size: 13px; }
 .theme-toggle {
   flex: none;
@@ -312,6 +321,7 @@ td .flags a:hover { text-decoration: underline; }
 ul.warnlist { margin: 6px 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
 
 footer.report-foot { color: var(--muted); font-size: 12.5px; margin-top: 26px; line-height: 1.5; }
+footer.report-foot .brand-foot { margin-top: 8px; font-size: 12px; }
 footer.report-foot .disclaimer { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
 
 @media (max-width: 900px) {
