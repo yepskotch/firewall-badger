@@ -40,6 +40,9 @@ def test_report_renders_panos(examples_dir):
     assert "Baseline Assessment, Detection, Guidance, Evaluation &amp; Remediation" in html
     assert "<title>Firewall Badger" in html
 
+    # NVD attribution required by the NVD API terms of service
+    assert "This product uses the NVD API but is not endorsed or certified by the NVD." in html
+
     # Navigation: sticky sidebar TOC (desktop), collapsible TOC (mobile)
     assert 'class="sidebar"' in html
     assert '<nav class="toc">' in html

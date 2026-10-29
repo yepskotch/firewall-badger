@@ -64,6 +64,7 @@ def main(argv=None) -> int:
             nvd_key=args.nvd_key,
             use_kev=not args.no_kev,
         )
+        print("This product uses the NVD API but is not endorsed or certified by the NVD.")
         if not any(stats.get("generated") for stats in results.values()):
             print("warning: no rules were generated from any source", file=sys.stderr)
             return 1

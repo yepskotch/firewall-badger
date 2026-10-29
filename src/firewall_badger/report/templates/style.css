@@ -322,6 +322,7 @@ ul.warnlist { margin: 6px 0; padding-left: 18px; font-size: 13px; color: var(--m
 
 footer.report-foot { color: var(--muted); font-size: 12.5px; margin-top: 26px; line-height: 1.5; }
 footer.report-foot .brand-foot { margin-top: 8px; font-size: 12px; }
+footer.report-foot .nvd-notice { margin-top: 8px; font-size: 12px; }
 footer.report-foot .disclaimer { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
 
 @media (max-width: 900px) {

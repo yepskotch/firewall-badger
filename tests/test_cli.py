@@ -137,8 +137,18 @@ def test_analyze_unknown_format(tmp_path):
     assert rc == cli.EXIT_ERROR
 
 
-def test_cve_status():
+def test_cve_status(monkeypatch, capsys):
+    monkeypatch.setenv("COLUMNS", "200")
     assert cli.main(["cve", "status"]) == cli.EXIT_OK
+    out = capsys.readouterr().out
+    assert "This product uses the NVD API but is not endorsed or certified by the NVD." in out
+
+
+def test_nvd_notice_in_analyze_output(monkeypatch, capsys, tmp_path, examples_dir):
+    monkeypatch.setenv("COLUMNS", "200")
+    rc = cli.main(["analyze", "-i", str(examples_dir / "panos_config.xml"), "-o", str(tmp_path / "r.html")])
+    assert rc == 0
+    assert "not endorsed or certified by the NVD" in capsys.readouterr().out
 
 
 def test_cve_update_requires_channel(monkeypatch):
