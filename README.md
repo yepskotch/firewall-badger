@@ -11,6 +11,10 @@ machine. CVE data can be refreshed on demand from the project's data channel.
 
 > **BADGER** — Baseline Assessment, Detection, Guidance, Evaluation & Remediation
 
+> **Attribution:** This product uses the NVD API but is not endorsed or certified by the NVD.
+> CVE data is refreshed from the NVD API 2.0 and the CISA Known Exploited Vulnerabilities
+> catalog.
+
 ```
 config file → format detection → parser → normalized model
            → rule engine (YAML rule packs) → findings → HTML report

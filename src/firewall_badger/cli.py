@@ -23,6 +23,9 @@ FORMATS = ("auto", "ftd_cli", "fmc_bundle", "panos_xml", "panos_set")
 # users configure it via --channel or $FIREWALL_BADGER_CHANNEL in the meantime.
 DEFAULT_CHANNEL = ""
 
+# Required by the NVD API terms of service: must be displayed prominently.
+NVD_NOTICE = "This product uses the NVD API but is not endorsed or certified by the NVD."
+
 EXIT_OK = 0
 EXIT_ERROR = 1
 EXIT_THRESHOLD = 2  # findings at/above --fail-at threshold
@@ -153,6 +156,7 @@ def cmd_analyze(args) -> int:
     if parse_failures:
         console.print(f"[red]{parse_failures} file(s) could not be parsed[/red]")
     console.print(f"[bold]Done:[/bold] {total_findings} finding(s) across {successes} device(s)")
+    console.print(f"[dim]{NVD_NOTICE}[/dim]")
 
     if threshold_hit:
         console.print(f"[red]--fail-at {args.fail_at}: threshold met[/red]")
@@ -530,6 +534,7 @@ def cmd_cve_status(_args) -> int:
         console.print(
             f"No downloaded packs. `firewall-badger cve update` installs refreshed CVE data into {packs_dir()}."
         )
+    console.print(f"[dim]{NVD_NOTICE}[/dim]")
     return EXIT_OK if rows else EXIT_ERROR
 
 
@@ -540,6 +545,7 @@ def cmd_cve_update(args) -> int:
     if args.remove_downloaded:
         removed = remove_downloaded()
         console.print(f"Removed {removed} downloaded pack file(s); bundled data is in use again.")
+        console.print(f"[dim]{NVD_NOTICE}[/dim]")
         return EXIT_OK
 
     source = args.from_file or args.channel or os.environ.get("FIREWALL_BADGER_CHANNEL") or DEFAULT_CHANNEL
@@ -576,6 +582,7 @@ def cmd_cve_update(args) -> int:
         )
     console.print(table)
     console.print(f"Installed {len(written)} pack file(s) from channel [bold]{source}[/bold].")
+    console.print(f"[dim]{NVD_NOTICE}[/dim]")
     return EXIT_OK
 
 
