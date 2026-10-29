@@ -7,7 +7,7 @@ from typing import Any, Optional
 from ..model import Device, SecurityRule
 from ..rules.loader import Condition, Rule, RulePack
 from . import cve
-from .findings import CveRef, Evidence, Finding, cves_from_raw, risk_score, sort_findings
+from .findings import CveRef, Evidence, Finding, cves_from_raw, sort_findings
 from .selectors import eval_condition, norm_scalar
 
 
@@ -61,6 +61,7 @@ class Evaluator:
                         "output for FTD, or use the XML configuration export for PAN-OS)."
                     ),
                     evidence=[Evidence(summary=f"{device.source_file or 'input'}: version unknown")],
+                    category="version",
                 )
             )
 
@@ -80,6 +81,7 @@ class Evaluator:
             evidence=evidence,
             cves=cves_from_raw(rule.cves),
             pack_name=rule.pack,
+            category=rule.type,
         )
 
     def _eval_config(self, rule: Rule, device: Device) -> list[Evidence]:

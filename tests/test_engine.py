@@ -103,6 +103,19 @@ def test_version_unknown_auto_finding(packs):
     assert "GEN-VERSION-UNKNOWN" in finding_ids(findings)
 
 
+def test_findings_carry_report_categories(packs, examples_dir):
+    device = parse_file(examples_dir / "panos_config.xml")
+    findings, _ = Evaluator(packs).evaluate(device)
+    by_id = {f.rule_id: f for f in findings}
+    assert by_id["COMMON-ACL-ANY-ANY"].category == "filter"
+    assert by_id["PA-MGMT-TELNET"].category == "config"
+    assert by_id["PA-CVE-2024-3400"].category == "version"
+
+    unknown = Device(vendor="paloalto", source_format="panos_set")
+    findings, _ = Evaluator(packs).evaluate(unknown)
+    assert next(f for f in findings if f.rule_id == "GEN-VERSION-UNKNOWN").category == "version"
+
+
 def test_filter_check_targets_disabled_rules(packs):
     device = Device(vendor="paloalto", source_format="panos_set")
     device.security_rules.append(

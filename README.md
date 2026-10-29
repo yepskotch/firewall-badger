@@ -317,9 +317,17 @@ Each analyzed device produces one self-contained HTML file (inline CSS, no exter
 resources, prints cleanly):
 
 - **Executive summary** — device identity chips, weighted risk score and band, severity
-  counts, top risks
-- **Findings** — grouped by severity; each finding has description, CVE chips (linked to
-  NVD), collapsible evidence (raw config lines), remediation and references
+  counts, a findings-by-category table and top risks
+- **Findings** — split into three categories so software issues don't drown out policy
+  and configuration problems:
+  - *Software vulnerabilities* — CVE / patch-level findings for the installed version
+  - *Rule-based findings* — exposure created by permit/trust rules (any-any, insecure
+    services reachable)
+  - *Appliance misconfiguration* — management-plane hardening, logging, SNMP, banners…
+
+  Each category is grouped by severity, and every finding has a description, CVE chips
+  (linked to NVD, with KEV badges), collapsible evidence (raw config lines), remediation
+  and references
 - **Appendices** — full security-rule table (each rule annotated with the checks that
   flagged it), NAT rules, interfaces, management services, parser warnings, rule-pack
   inventory and a disclaimer

@@ -36,6 +36,7 @@ class Finding:
     evidence: list[Evidence] = field(default_factory=list)
     cves: list[CveRef] = field(default_factory=list)
     pack_name: str = ""
+    category: str = ""  # version | filter | config (from the rule type)
 
     def evidence_capped(self, limit: int = 25) -> tuple[list[Evidence], Optional[str]]:
         if len(self.evidence) <= limit:
@@ -45,6 +46,21 @@ class Finding:
             self.evidence[:limit],
             f"+ {extra} more matching item(s) not shown",
         )
+
+
+# Report categories (ordered as they appear in the report). Derived from the
+# rule type that produced the finding.
+CATEGORY_ORDER = ("version", "filter", "config")
+CATEGORY_LABELS = {
+    "version": "Software vulnerabilities",
+    "filter": "Rule-based findings",
+    "config": "Appliance misconfiguration",
+}
+CATEGORY_BLURBS = {
+    "version": "CVE / patch-level assessment of the installed software against the loaded CVE data.",
+    "filter": "Exposure created by permit/trust rules: any-any rules and reachable insecure services.",
+    "config": "Device hardening: management-plane access, logging, SNMP, banners and similar settings.",
+}
 
 
 WEIGHTS = {"critical": 10, "high": 5, "medium": 2, "low": 1, "info": 0}
@@ -64,6 +80,18 @@ def risk_band(score: int) -> str:
     if score <= 59:
         return "High"
     return "Critical"
+
+
+def category_of(finding: Finding) -> str:
+    return finding.category or "config"
+
+
+def counts_by_category(findings: list[Finding]) -> dict[str, int]:
+    counts = {key: 0 for key in CATEGORY_ORDER}
+    for finding in findings:
+        key = category_of(finding)
+        counts[key] = counts.get(key, 0) + 1
+    return counts
 
 
 def counts_by_severity(findings: list[Finding]) -> dict[str, int]:

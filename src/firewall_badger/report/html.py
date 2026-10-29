@@ -11,8 +11,16 @@ from typing import Optional
 from jinja2 import ChoiceLoader, Environment, FileSystemLoader, PackageLoader, select_autoescape
 
 from .. import __version__
-from ..model import Device
-from ..engine.findings import Finding, counts_by_severity, group_findings, risk_band, risk_score
+from ..model import SEVERITIES, Device
+from ..engine.findings import (
+    CATEGORY_BLURBS,
+    CATEGORY_LABELS,
+    CATEGORY_ORDER,
+    Finding,
+    counts_by_severity,
+    risk_band,
+    risk_score,
+)
 from ..rules.loader import RulePack
 
 
@@ -44,9 +52,34 @@ def build_context(
     title: Optional[str] = None,
 ) -> dict:
     counts = counts_by_severity(findings)
-    grouped = group_findings(findings)
     score = risk_score(findings)
     flags = _finding_flag_map(findings)
+
+    # Findings split into report categories, each grouped by severity.
+    categories: list[dict] = []
+    severity_links: dict[str, str] = {}
+    for key in CATEGORY_ORDER:
+        groups: dict[str, list[Finding]] = {sev: [] for sev in SEVERITIES}
+        for finding in findings:
+            if (finding.category or "config") == key:
+                groups.setdefault(finding.severity, []).append(finding)
+        total = sum(len(group) for group in groups.values())
+        if not total:
+            continue
+        sev_counts = {sev: len(groups.get(sev, [])) for sev in SEVERITIES}
+        for sev in SEVERITIES:
+            if sev_counts[sev] and sev not in severity_links:
+                severity_links[sev] = f"cat-{key}-{sev}"
+        categories.append(
+            {
+                "key": key,
+                "label": CATEGORY_LABELS.get(key, key),
+                "blurb": CATEGORY_BLURBS.get(key, ""),
+                "total": total,
+                "groups": groups,
+                "sev_counts": sev_counts,
+            }
+        )
 
     rule_rows = []
     for r in device.security_rules:
@@ -114,7 +147,9 @@ def build_context(
         "version": __version__,
         "logo_uri": _logo_data_uri(),
         "device": device,
-        "findings": grouped,
+        "categories": categories,
+        "severity_links": severity_links,
+        "severities": list(SEVERITIES),
         "counts": counts,
         "total": len(findings),
         "risk": {"score": score, "band": risk_band(score)},

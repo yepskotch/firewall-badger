@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import __version__
 from .engine.evaluator import Evaluator
-from .engine.findings import SEVERITIES, counts_by_severity
+from .engine.findings import CATEGORY_LABELS, SEVERITIES, counts_by_category, counts_by_severity
 from .model import SEVERITY_ORDER
 from .parsers import ParseError, parse_file
 from .report import write_report
@@ -136,6 +136,12 @@ def cmd_analyze(args) -> int:
             f"{sev}={counts[sev]}" for sev in SEVERITIES if counts.get(sev)
         ) or "no findings"
         console.print(f"  [green]{len(findings)} finding(s)[/green] ({sev_str}) -> {out_path}")
+        cat_counts = counts_by_category(findings)
+        cat_str = ", ".join(
+            f"{CATEGORY_LABELS.get(key, key)}={value}" for key, value in cat_counts.items() if value
+        )
+        if cat_str:
+            console.print(f"  [dim]by category:[/dim] {cat_str}")
         for f in findings:
             if f.severity in ("critical", "high"):
                 console.print(f"    [bold red]{f.severity.upper():8}[/bold red] {f.title}")

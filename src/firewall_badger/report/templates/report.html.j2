@@ -12,6 +12,50 @@
 <body>
 <div class="page">
 
+{% macro finding_card(f) %}
+<article class="finding sev-{{ f.severity }}" id="finding-{{ f.rule_id }}">
+  <header>
+    <h3>{{ f.title }}</h3>
+    <span class="badge badge-{{ f.severity }}">{{ f.severity }}</span>
+    <code>{{ f.rule_id }}</code>
+    {% if f.pack_name %}<code>{{ f.pack_name }}</code>{% endif %}
+  </header>
+  {% if f.description %}<p class="desc">{{ f.description }}</p>{% endif %}
+  {% if f.cves %}
+    <div>
+      {% for c in f.cves %}
+      <span class="cve-chip"><a href="https://nvd.nist.gov/vuln/detail/{{ c.id }}">{{ c.id }}</a>{% if c.cvss is not none %} (CVSS {{ "%.1f" | format(c.cvss) }}){% endif %}</span>
+      {% if c.kev %}<span class="kev-badge" title="Known to be exploited in the wild (CISA KEV)">KEV: known exploited</span>{% endif %}
+      {% endfor %}
+    </div>
+    {% for c in f.cves if c.summary %}<p class="desc" style="font-size: 13px;">{{ c.id }}: {{ c.summary }}</p>{% endfor %}
+  {% endif %}
+  {% set shown, more = f.evidence_capped() %}
+  <details open>
+    <summary>Evidence ({{ f.evidence | length }} item{{ 's' if f.evidence | length != 1 else '' }})</summary>
+    {% for e in shown %}
+    <div class="evidence">
+      <div class="evidence-summary">{{ e.summary }}</div>
+      {% if e.lines %}<pre>{{ e.lines | join("\n") }}</pre>{% endif %}
+    </div>
+    {% endfor %}
+    {% if more %}<p class="note-text">{{ more }}</p>{% endif %}
+  </details>
+  {% if f.recommendation %}
+  <div class="reco">
+    <h4>Recommendation</h4>
+    <p>{{ f.recommendation }}</p>
+  </div>
+  {% endif %}
+  {% if f.note %}<p class="note-text">Note: {{ f.note }}</p>{% endif %}
+  {% if f.references %}
+  <ul class="refs">
+    {% for r in f.references %}<li><a href="{{ r }}">{{ r }}</a></li>{% endfor %}
+  </ul>
+  {% endif %}
+</article>
+{% endmacro %}
+
 <header class="report-head">
   <div class="head-row">
     <span class="logo-badge"><img class="logo" src="{{ logo_uri }}" alt="firewall-badger logo"></span>
@@ -44,16 +88,38 @@
       <div class="score-label">overall risk (score {{ risk.score }})</div>
     </div>
     <div class="count-grid">
-      {% for sev in ["critical", "high", "medium", "low", "info"] %}
+      {% for sev in severities %}
+      {% set link = severity_links.get(sev) %}
       <div class="count count-{{ sev }}">
-        <a href="#sev-{{ sev }}">
+        {% if link %}<a href="#{{ link }}">{% endif %}
           <span class="n">{{ counts[sev] }}</span>
           <span class="s">{{ sev }}</span>
-        </a>
+        {% if link %}</a>{% endif %}
       </div>
       {% endfor %}
     </div>
   </div>
+
+  <h4 style="margin-top: 16px;">Findings by category</h4>
+  {% if categories %}
+  <table class="cat-table">
+    <thead>
+      <tr><th>Category</th>{% for sev in severities %}<th>{{ sev }}</th>{% endfor %}<th>Total</th></tr>
+    </thead>
+    <tbody>
+      {% for cat in categories %}
+      <tr>
+        <td><a href="#cat-{{ cat.key }}">{{ cat.label }}</a></td>
+        {% for sev in severities %}<td class="num">{{ cat.sev_counts[sev] if cat.sev_counts[sev] else "" }}</td>{% endfor %}
+        <td class="num"><b>{{ cat.total }}</b></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>No findings were produced by the loaded rule packs.</p>
+  {% endif %}
+
   <h4 style="margin-top: 16px;">Top risks</h4>
   {% if top %}
   <ul class="toplist">
@@ -64,59 +130,22 @@
   {% endif %}
 </section>
 
-<section id="findings">
-  {% for sev in ["critical", "high", "medium", "low", "info"] %}
-    {% set group = findings[sev] %}
+{% for cat in categories %}
+<section class="card" id="cat-{{ cat.key }}">
+  <h2>{{ cat.label }} <span class="badge badge-neutral">{{ cat.total }}</span></h2>
+  {% if cat.blurb %}<p class="cat-blurb">{{ cat.blurb }}</p>{% endif %}
+  {% for sev in severities %}
+    {% set group = cat.groups[sev] %}
     {% if group %}
-    <section class="card" id="sev-{{ sev }}">
-      <h2>{{ sev | capitalize }} findings <span class="badge badge-{{ sev }}">{{ group | length }}</span></h2>
-      {% for f in group %}
-      <article class="finding sev-{{ f.severity }}" id="finding-{{ f.rule_id }}">
-        <header>
-          <h3>{{ f.title }}</h3>
-          <span class="badge badge-{{ f.severity }}">{{ f.severity }}</span>
-          <code>{{ f.rule_id }}</code>
-          {% if f.pack_name %}<code>{{ f.pack_name }}</code>{% endif %}
-        </header>
-        {% if f.description %}<p class="desc">{{ f.description }}</p>{% endif %}
-        {% if f.cves %}
-          <div>
-            {% for c in f.cves %}
-            <span class="cve-chip"><a href="https://nvd.nist.gov/vuln/detail/{{ c.id }}">{{ c.id }}</a>{% if c.cvss is not none %} (CVSS {{ "%.1f" | format(c.cvss) }}){% endif %}</span>
-            {% if c.kev %}<span class="kev-badge" title="Known to be exploited in the wild (CISA KEV)">KEV: known exploited</span>{% endif %}
-            {% endfor %}
-          </div>
-          {% for c in f.cves if c.summary %}<p class="desc" style="font-size: 13px;">{{ c.id }}: {{ c.summary }}</p>{% endfor %}
-        {% endif %}
-        {% set shown, more = f.evidence_capped() %}
-        <details open>
-          <summary>Evidence ({{ f.evidence | length }} item{{ 's' if f.evidence | length != 1 else '' }})</summary>
-          {% for e in shown %}
-          <div class="evidence">
-            <div class="evidence-summary">{{ e.summary }}</div>
-            {% if e.lines %}<pre>{{ e.lines | join("\n") }}</pre>{% endif %}
-          </div>
-          {% endfor %}
-          {% if more %}<p class="note-text">{{ more }}</p>{% endif %}
-        </details>
-        {% if f.recommendation %}
-        <div class="reco">
-          <h4>Recommendation</h4>
-          <p>{{ f.recommendation }}</p>
-        </div>
-        {% endif %}
-        {% if f.note %}<p class="note-text">Note: {{ f.note }}</p>{% endif %}
-        {% if f.references %}
-        <ul class="refs">
-          {% for r in f.references %}<li><a href="{{ r }}">{{ r }}</a></li>{% endfor %}
-        </ul>
-        {% endif %}
-      </article>
-      {% endfor %}
-    </section>
+    <h3 class="sev-head" id="cat-{{ cat.key }}-{{ sev }}">
+      <span class="badge badge-{{ sev }}">{{ sev }}</span>
+      <span class="sev-count">{{ group | length }} finding{{ 's' if group | length != 1 else '' }}</span>
+    </h3>
+    {% for f in group %}{{ finding_card(f) }}{% endfor %}
     {% endif %}
   {% endfor %}
 </section>
+{% endfor %}
 
 <section class="card" id="appendix-rules">
   <h2>Appendix &mdash; security rules</h2>

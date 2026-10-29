@@ -23,6 +23,16 @@ def test_report_renders_panos(examples_dir):
 
     # Multi-line evidence renders one fact per line (no concatenation)
     assert "Installed version: 10.2.6\nAffected release line: 10.2" in html
+
+    # Findings are separated into report categories, each with an index table
+    for label in ("Software vulnerabilities", "Rule-based findings", "Appliance misconfiguration"):
+        assert label in html
+    assert "Findings by category" in html
+    assert 'id="cat-version"' in html
+    assert 'id="cat-filter"' in html
+    assert 'id="cat-config"' in html
+    # Severity anchors point into the category sections
+    assert 'href="#cat-version-critical"' in html or 'href="#cat-filter-critical"' in html
     # disclaimer present
     assert "Disclaimer" in html
     # counts render
