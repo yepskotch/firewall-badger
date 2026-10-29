@@ -94,8 +94,7 @@
           {% for e in shown %}
           <div class="evidence">
             <div class="evidence-summary">{{ e.summary }}</div>
-            {% if e.lines %}<pre>{% for l in e.lines %}{{ l }}{% if not loop.last %}
-{% endif %}{% endfor %}</pre>{% endif %}
+            {% if e.lines %}<pre>{{ e.lines | join("\n") }}</pre>{% endif %}
           </div>
           {% endfor %}
           {% if more %}<p class="note-text">{{ more }}</p>{% endif %}

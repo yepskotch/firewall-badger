@@ -155,6 +155,11 @@ def test_affected_upto_flags_known_affected_versions(tmp_path):
     findings, _ = Evaluator([pack]).evaluate(affected)
     assert "TEST-UPTO" in finding_ids(findings)
 
+    finding = next(f for f in findings if f.rule_id == "TEST-UPTO")
+    assert "releases up to 7.2.4" in finding.evidence[0].summary
+    assert "Known vulnerable up to: 7.2.4" in finding.evidence[0].lines
+    assert "Installed version: 7.2.3" in finding.evidence[0].lines
+
     fixed = Device(vendor="paloalto", source_format="panos_set", version="7.2.5")
     findings, _ = Evaluator([pack]).evaluate(fixed)
     assert "TEST-UPTO" not in finding_ids(findings)

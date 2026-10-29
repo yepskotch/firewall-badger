@@ -126,28 +126,45 @@ class Evaluator:
                 fixed = spec.get("fixed_in")
                 upto = spec.get("affected_upto")
                 if eol:
-                    reason = f"software line {line} is end-of-life / unsupported"
+                    summary = (
+                        f"Version {version} runs on an end-of-life release line ({line}); "
+                        "no further security fixes are published for it."
+                    )
+                    lines = [
+                        f"Installed version: {version}",
+                        f"Release line: {line} (end of life)",
+                    ]
                 elif fixed:
                     if cve.cmp_versions(version, str(fixed)) >= 0:
                         continue
-                    reason = f"affected by line {line} findings; first fixed in {fixed}"
+                    summary = (
+                        f"Version {version} is affected on the {line} release line; "
+                        f"fixed in {fixed}."
+                    )
+                    lines = [
+                        f"Installed version: {version}",
+                        f"Affected release line: {line}",
+                        f"Fixed in: {fixed}",
+                    ]
                 elif upto:
                     # Upstream enumerated the affected versions but no fixed
                     # release: flag everything up to the highest known-affected.
                     if cve.cmp_versions(version, str(upto)) > 0:
                         continue
-                    reason = (
-                        f"known affected up to {upto} on line {line} "
-                        "(no fixed release recorded in the source data)"
+                    summary = (
+                        f"Version {version} is affected: releases up to {upto} on the "
+                        f"{line} release line are known vulnerable. No fixed release is "
+                        "recorded in the CVE data - confirm the patch level in the vendor advisory."
                     )
+                    lines = [
+                        f"Installed version: {version}",
+                        f"Affected release line: {line}",
+                        f"Known vulnerable up to: {upto}",
+                        "Fixed release: not published in the CVE data",
+                    ]
                 else:
                     continue
-                out.append(
-                    Evidence(
-                        summary=f"Running version {version}: {reason}",
-                        lines=[f"device version: {version}", f"affected line: {line}"],
-                    )
-                )
+                out.append(Evidence(summary=summary, lines=lines))
                 break  # one hit per affected entry is enough
         return out
 

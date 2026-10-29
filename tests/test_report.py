@@ -20,6 +20,9 @@ def test_report_renders_panos(examples_dir):
     assert "Allow any" in html
     # CISA KEV membership is surfaced (CVE-2024-3400 is known-exploited)
     assert "KEV: known exploited" in html
+
+    # Multi-line evidence renders one fact per line (no concatenation)
+    assert "Installed version: 10.2.6\nAffected release line: 10.2" in html
     # disclaimer present
     assert "Disclaimer" in html
     # counts render
