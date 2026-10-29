@@ -58,9 +58,71 @@ def test_rules_validate_bad_pack(tmp_path):
     assert rc == cli.EXIT_ERROR
 
 
-def test_rules_list():
-    rc = cli.main(["rules", "list"])
-    assert rc == cli.EXIT_OK
+def test_rules_list_pack_summary(monkeypatch, capsys):
+    monkeypatch.setenv("COLUMNS", "200")
+    assert cli.main(["rules", "list"]) == cli.EXIT_OK
+    out = capsys.readouterr().out
+    assert "Rule packs" in out
+    assert "Cisco FTD CVE data" in out
+    assert "bundled" in out
+    # summary mode must not dump individual rules
+    assert "FTD-SSH-ANY" not in out
+
+
+def test_rules_list_filters(monkeypatch, capsys):
+    monkeypatch.setenv("COLUMNS", "200")
+    assert cli.main(["rules", "list", "--type", "version", "--vendor", "paloalto"]) == cli.EXIT_OK
+    out = capsys.readouterr().out
+    assert "PA-CVE-" in out
+    assert "FTD-SSH-ANY" not in out
+
+
+def test_rules_list_json(monkeypatch, capsys):
+    import json
+
+    monkeypatch.setenv("COLUMNS", "200")
+    assert cli.main(["rules", "list", "--json"]) == cli.EXIT_OK
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["packs"]
+    for pack in payload["packs"]:
+        assert {"name", "vendor", "version", "source", "rules", "types"} <= set(pack)
+
+
+def test_rules_list_json_filtered(capsys):
+    import json
+
+    assert cli.main(["rules", "list", "--json", "--severity", "critical", "--type", "filter"]) == cli.EXIT_OK
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["rules"]
+    assert all(rule["type"] == "filter" and rule["severity"] == "critical" for rule in payload["rules"])
+
+
+def test_rules_show_version_rule(monkeypatch, capsys):
+    monkeypatch.setenv("COLUMNS", "200")
+    assert cli.main(["rules", "show", "PA-CVE-2024-3400"]) == cli.EXIT_OK
+    out = capsys.readouterr().out
+    assert "CVE-2024-3400" in out
+    assert "Recommendation" in out
+    assert "Affected releases" in out
+    assert "fixed in" in out or "known vulnerable" in out
+
+
+def test_rules_show_unknown_suggests(monkeypatch, capsys):
+    monkeypatch.setenv("COLUMNS", "200")
+    assert cli.main(["rules", "show", "PA-CVE-2024-340"]) == cli.EXIT_ERROR
+    out = capsys.readouterr().out
+    assert "not found" in out.lower()
+    assert "Did you mean" in out
+
+
+def test_rules_show_json(capsys):
+    import json
+
+    assert cli.main(["rules", "show", "FTD-SSH-ANY", "--json"]) == cli.EXIT_OK
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["id"] == "FTD-SSH-ANY"
+    assert payload["type"] == "config"
+    assert payload["match"]["condition"]
 
 
 def test_detect_command(examples_dir):
