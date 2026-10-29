@@ -408,6 +408,26 @@ and one rule pack.
   `data_as_of` date. Generated ranges come from NVD and are deliberately conservative;
   verify affected ranges and fixed builds against vendor advisories before acting.
 
+## Change control
+
+`main` is the protected branch: changes land through pull requests, squash merges
+only, and the source branch is deleted automatically after merge. Work on a topic
+branch, open a PR, let CI pass, then merge:
+
+```bash
+git checkout -b fix/some-issue
+# ... changes ...
+git push -u origin fix/some-issue
+gh pr create --fill
+gh pr merge --squash   # head branch is deleted automatically
+```
+
+> **Maintainer note:** GitHub only offers branch protection/rulesets on *private*
+> repositories with GitHub Pro. On the free plan, make the repository public to
+> enable enforcement, or treat the policy as convention until you upgrade. The
+> repository merge settings (squash-only, auto-delete head branches, no merge
+> commits) apply either way.
+
 ## Development
 
 ```bash
