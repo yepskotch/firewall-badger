@@ -1,7 +1,7 @@
 """Platform-appropriate user data directory for downloaded rule packs.
 
 Downloaded CVE packs live outside the installed package so that
-``firewall-badger cve update`` can refresh them without reinstalling the
+``firewall-badger cve install`` can refresh them without reinstalling the
 tool. Set ``FIREWALL_BADGER_DATA_DIR`` to override the location (useful for
 tests, containers and shared installations).
 """

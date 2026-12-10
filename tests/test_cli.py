@@ -164,14 +164,14 @@ def test_nvd_notice_in_analyze_output(monkeypatch, capsys, tmp_path, examples_di
     assert rc == 0
     output = capsys.readouterr().out
     assert "not endorsed or certified by the NVD" in output
-    assert "CVE checks skipped" in output
+    assert "CVE data: not installed" in output
     html = (tmp_path / "r.html").read_text()
     assert "CVE checks skipped" in html
     assert "COMMON-ACL-ANY-ANY" in html
     assert "PA-CVE-2024-3400" not in html
 
 
-def test_cve_update_uses_public_channel_without_token(monkeypatch):
+def test_cve_install_uses_public_channel_without_token(monkeypatch):
     from firewall_badger import channel
 
     def load_manifest(source, token):
@@ -181,10 +181,10 @@ def test_cve_update_uses_public_channel_without_token(monkeypatch):
 
     monkeypatch.setenv("FIREWALL_BADGER_CHANNEL_TOKEN", "old-private-channel-token")
     monkeypatch.setattr(channel, "load_manifest", load_manifest)
-    assert cli.main(["cve", "update"]) == cli.EXIT_OK
+    assert cli.main(["cve", "install"]) == cli.EXIT_OK
 
 
-def test_cve_update_install_and_remove(tmp_path, examples_dir):
+def test_cve_install_and_remove(tmp_path, examples_dir):
     from conftest import CVE_FIXTURES
 
     import yaml
@@ -203,7 +203,7 @@ def test_cve_update_install_and_remove(tmp_path, examples_dir):
     out = tmp_path / "channel"
     channel.build_channel(src, out)
 
-    assert cli.main(["cve", "update", "--channel", out.as_uri()]) == cli.EXIT_OK
+    assert cli.main(["cve", "install", "--channel", out.as_uri()]) == cli.EXIT_OK
 
     loaded = [p for p in load_packs() if p.source.endswith("paloalto-cve.yaml")]
     assert len(loaded) == 1
@@ -219,13 +219,13 @@ def test_cve_update_install_and_remove(tmp_path, examples_dir):
     rc = cli.main(
         [
             "analyze", "-i", str(examples_dir / "panos_config.xml"),
-            "-o", str(tmp_path / "pinned.html"), "--no-downloaded-packs",
+            "-o", str(tmp_path / "pinned.html"), "--without-cve",
         ]
     )
     assert rc == 0
     assert "CVE checks skipped" in (tmp_path / "pinned.html").read_text()
 
-    assert cli.main(["cve", "update", "--remove-downloaded"]) == cli.EXIT_OK
+    assert cli.main(["cve", "install", "--remove-downloaded"]) == cli.EXIT_OK
     if channel.packs_dir().exists():
         assert not any(channel.packs_dir().iterdir())
 
@@ -245,4 +245,4 @@ def test_cve_update_from_zip(tmp_path):
         for rel in ("manifest.json", "packs/paloalto-cve.yaml"):
             zf.write(out / rel, rel)
 
-    assert cli.main(["cve", "update", "--from-file", str(archive)]) == cli.EXIT_OK
+    assert cli.main(["cve", "install", "--from-file", str(archive)]) == cli.EXIT_OK

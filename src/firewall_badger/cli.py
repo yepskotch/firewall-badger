@@ -77,7 +77,7 @@ def cmd_analyze(args) -> int:
         packs = load_packs(
             extra_paths=args.rules,
             include_builtin=not args.no_default_rules,
-            include_downloaded=not args.no_downloaded_packs,
+            include_downloaded=not args.without_cve,
         )
     except RulePackError as exc:
         console.print(f"[red]rule pack error:[/red] {exc}")
@@ -86,6 +86,14 @@ def cmd_analyze(args) -> int:
     if not packs:
         console.print("[red]error:[/red] no rule packs loaded (check --rules / --no-default-rules)")
         return EXIT_ERROR
+    has_cve = any(rule.type == "version" and rule.cves for pack in packs for rule in pack.rules)
+    if has_cve:
+        console.print("[green]CVE data:[/green] installed")
+    elif args.without_cve:
+        console.print("[yellow]CVE data:[/yellow] excluded by --without-cve")
+    else:
+        console.print("[yellow]CVE data:[/yellow] not installed — software vulnerability findings will be omitted")
+        console.print("  Run [bold]firewall-badger cve install[/bold], then analyze again.")
 
     multi = len(input_files) > 1 or args.output_is_dir
     if multi:
@@ -114,12 +122,6 @@ def cmd_analyze(args) -> int:
         successes += 1
 
         applicable_packs = evaluator.packs_for(device)
-        if not any(rule.type == "version" and rule.cves for pack in applicable_packs for rule in pack.rules):
-            hint = (
-                "Remove --no-downloaded-packs to use installed CVE packs."
-                if args.no_downloaded_packs else "Run `firewall-badger cve update` to install CVE data."
-            )
-            console.print(f"  [yellow]CVE checks skipped:[/yellow] no CVE data for {device.vendor}. {hint}")
         findings, warnings = evaluator.evaluate(device)
         counts = counts_by_severity(findings)
         total_findings += len(findings)
@@ -313,9 +315,8 @@ def cmd_rules_list(args) -> int:
             )
         console.print(table)
         console.print(
-            f"[dim]{len(packs)} pack(s), {total} rules. "
-            "Use [bold]--all[/bold] or filters (--vendor/--type/--severity/--pack/--search) "
-            "to list individual rules, or [bold]rules show <id>[/bold] for details.[/dim]"
+            f"[dim]{len(packs)} pack(s), {total} rules. Use --all or filters to list individual rules. "
+            "CVE data: [bold]firewall-badger cve status[/bold].[/dim]"
         )
         return EXIT_OK
 
@@ -521,18 +522,18 @@ def cmd_cve_status(_args) -> int:
         console.print(table)
         console.print(f"CVE data directory: {packs_dir()}")
     else:
-        console.print("No CVE packs installed. Run `firewall-badger cve update` to install them.")
+        console.print("No CVE packs installed. Run `firewall-badger cve install` to install them.")
     console.print(f"[dim]{NVD_NOTICE}[/dim]")
     return EXIT_OK
 
 
-def cmd_cve_update(args) -> int:
+def cmd_cve_install(args) -> int:
     console = _console()
     from .channel import ChannelError, fetch_packs, install_packs, load_manifest, remove_downloaded
 
     if args.remove_downloaded:
         removed = remove_downloaded()
-        console.print(f"Removed {removed} downloaded pack file(s). Run `firewall-badger cve update` to restore CVE coverage.")
+        console.print(f"Removed {removed} downloaded pack file(s). Run `firewall-badger cve install` to restore CVE coverage.")
         console.print(f"[dim]{NVD_NOTICE}[/dim]")
         return EXIT_OK
 
@@ -580,6 +581,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="firewall-badger",
         description="Offline security analyzer for exported firewall configurations.",
+        epilog="""First run:
+  firewall-badger cve install
+  firewall-badger analyze -i firewall.conf -o report.html
+
+More help: firewall-badger <command> --help""",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--version", action="version", version=f"firewall-badger {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -595,9 +602,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_analyze.add_argument("--no-default-rules", action="store_true", help="do not load built-in rule packs")
     p_analyze.add_argument(
-        "--no-downloaded-packs",
+        "--without-cve",
         action="store_true",
-        help="ignore CVE packs installed by `cve update`",
+        help="analyze without installed CVE packs",
     )
     p_analyze.add_argument("--template-dir", help="directory of custom Jinja2 templates")
     p_analyze.add_argument("--title", help="report title")
@@ -614,14 +621,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_validate.set_defaults(func=cmd_rules_validate)
 
     p_list = rules_sub.add_parser(
-        "list", help="summarise rule packs, or list individual rules with --all/filters"
+        "list", help="summarise policy and configuration packs, or list individual rules"
     )
     p_list.add_argument("--vendor", help="filter by vendor (e.g. cisco_ftd, paloalto, common)")
     p_list.add_argument("--type", choices=("config", "filter"), help="filter by rule type")
     p_list.add_argument("--severity", choices=SEVERITIES, help="filter by severity")
     p_list.add_argument("--pack", help="substring match on pack name")
     p_list.add_argument("--search", help="substring match on rule id, title or description")
-    p_list.add_argument("--all", action="store_true", help="list every rule (no summary)")
+    p_list.add_argument("--all", action="store_true", help="list every policy and configuration rule")
     p_list.add_argument("--json", action="store_true", help="machine-readable output")
     p_list.add_argument("--rules", action="append", default=[], help="additional rule pack file or directory")
     p_list.set_defaults(func=cmd_rules_list)
@@ -636,24 +643,24 @@ def build_parser() -> argparse.ArgumentParser:
     cve_sub = p_cve.add_subparsers(dest="cve_command", required=True)
     p_cve_status = cve_sub.add_parser("status", help="show installed CVE pack versions")
     p_cve_status.set_defaults(func=cmd_cve_status)
-    p_cve_update = cve_sub.add_parser(
-        "update", help="download the latest CVE packs from the configured channel"
+    p_cve_install = cve_sub.add_parser(
+        "install", help="install or refresh CVE packs for software-version checks"
     )
-    p_cve_update.add_argument(
+    p_cve_install.add_argument(
         "--channel", help="channel base URL (or $FIREWALL_BADGER_CHANNEL)"
     )
-    p_cve_update.add_argument(
+    p_cve_install.add_argument(
         "--token", help="bearer token for private channels (or $FIREWALL_BADGER_CHANNEL_TOKEN)"
     )
-    p_cve_update.add_argument(
+    p_cve_install.add_argument(
         "--from-file", metavar="ZIP", help="install from a channel zip (air-gapped transfer)"
     )
-    p_cve_update.add_argument(
+    p_cve_install.add_argument(
         "--remove-downloaded",
         action="store_true",
         help="delete downloaded CVE packs",
     )
-    p_cve_update.set_defaults(func=cmd_cve_update)
+    p_cve_install.set_defaults(func=cmd_cve_install)
 
     p_detect = sub.add_parser("detect", help="detect the format of configuration file(s)")
     p_detect.add_argument("files", nargs="+")
