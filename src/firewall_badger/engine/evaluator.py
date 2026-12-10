@@ -227,21 +227,23 @@ class Evaluator:
     def _service_match(spec: Any, svc: dict[str, Any]) -> bool:
         from ..model import ServiceSpec
 
-        if not isinstance(spec, ServiceSpec):
+        if not isinstance(spec, ServiceSpec) or spec.any:
             return False
-        if spec.any:
-            return True
         proto_want = norm_scalar(svc.get("protocol", "any")).lower()
         ports_want = parse_port_list(svc.get("ports", []))
         for proto, ports in spec.protocols.items():
             if proto_want not in ("any", "ip", proto):
                 continue
-            if not ports:
-                return True  # rule allows every port of this protocol
+            # Only match explicitly listed ports/ranges. A protocol-wide
+            # permission (empty port list) or wildcard service is not evidence
+            # of exposure for this specific port.
+            parsed_ports = parse_port_list(ports)
+            if not ports or parsed_ports == "any":
+                continue
             if ports_want == "any" or not ports_want:
                 return True
             for pw_lo, pw_hi in ports_want:
-                for lo, hi in parse_port_list(ports):
+                for lo, hi in parsed_ports:
                     if lo <= pw_hi and pw_lo <= hi:
                         return True
         return False
