@@ -56,13 +56,16 @@ Format and vendor are auto-detected; override with `--format` / `--vendor` if ne
 ## Install
 
 ```bash
-pipx install firewall-badger      # or: pip install firewall-badger
+pipx install "git+https://github.com/yepskotch/firewall-badger.git"
+# or, in a virtualenv:
+pip install "git+https://github.com/yepskotch/firewall-badger.git"
 ```
 
 From source:
 
 ```bash
-git clone <this repo> && cd firewall-badger
+git clone https://github.com/yepskotch/firewall-badger.git
+cd firewall-badger
 pip install -e .
 firewall-badger --version
 ```
