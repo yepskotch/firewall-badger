@@ -143,6 +143,18 @@ def test_cve_status(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "This product uses the NVD API but is not endorsed or certified by the NVD." in out
 
+    assert "No CVE packs installed" in out
+    assert "bundled" not in out
+
+
+def test_cve_status_installed(monkeypatch, capsys, installed_cve_fixture):
+    monkeypatch.setenv("COLUMNS", "200")
+    assert cli.main(["cve", "status"]) == cli.EXIT_OK
+    out = capsys.readouterr().out
+    assert "Installed CVE packs" in out
+    assert "2026-10-28" in out
+    assert "Cisco FTD" not in out
+
 
 def test_nvd_notice_in_analyze_output(monkeypatch, capsys, tmp_path, examples_dir):
     monkeypatch.setenv("COLUMNS", "200")

@@ -507,40 +507,28 @@ def cmd_cve_status(_args) -> int:
     from rich.table import Table
 
     from .datadir import packs_dir
-    from .rules import downloaded_pack_paths, load_builtin_packs, load_pack
+    from .rules import downloaded_pack_paths, load_pack
 
-    table = Table(title="Rule pack inventory")
-    table.add_column("Source")
-    table.add_column("Pack")
-    table.add_column("Vendor")
-    table.add_column("Version")
-    table.add_column("Data as of")
-    table.add_column("Path", overflow="fold")
-
-    rows = 0
-    for pack in load_builtin_packs():
-        table.add_row("bundled", pack.name, pack.vendor, pack.version, pack.data_as_of or "-", pack.source)
-        rows += 1
-    for path in downloaded_pack_paths():
-        try:
-            pack = load_pack(path)
-        except RulePackError as exc:
-            console.print(f"[red]invalid downloaded pack {path}:[/red] {exc}")
-            return EXIT_ERROR
-        table.add_row("downloaded", pack.name, pack.vendor, pack.version, pack.data_as_of or "-", pack.source)
-        rows += 1
-
-    console.print(table)
-    if downloaded_pack_paths():
-        console.print(
-            f"Downloaded CVE packs are stored in [bold]{packs_dir()}[/bold]."
-        )
+    paths = downloaded_pack_paths()
+    if paths:
+        table = Table(title="Installed CVE packs")
+        for column in ("Pack", "Vendor", "Version", "Data as of"):
+            table.add_column(column)
+        for path in paths:
+            try:
+                pack = load_pack(path)
+                if any(rule.type != "version" for rule in pack.rules):
+                    raise RulePackError(["downloaded CVE packs must contain only version rules"])
+            except (OSError, RulePackError) as exc:
+                console.print(f"[red]invalid downloaded pack {path}:[/red] {exc}")
+                return EXIT_ERROR
+            table.add_row(pack.name, pack.vendor, pack.version, pack.data_as_of or "-")
+        console.print(table)
+        console.print(f"CVE data directory: {packs_dir()}")
     else:
-        console.print(
-            f"No downloaded packs. `firewall-badger cve update` installs refreshed CVE data into {packs_dir()}."
-        )
+        console.print("No CVE packs installed. Run `firewall-badger cve update` to install them.")
     console.print(f"[dim]{NVD_NOTICE}[/dim]")
-    return EXIT_OK if rows else EXIT_ERROR
+    return EXIT_OK
 
 
 def cmd_cve_update(args) -> int:
@@ -651,7 +639,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_cve = sub.add_parser("cve", help="manage the CVE data packs")
     cve_sub = p_cve.add_subparsers(dest="cve_command", required=True)
-    p_cve_status = cve_sub.add_parser("status", help="show bundled vs downloaded pack versions")
+    p_cve_status = cve_sub.add_parser("status", help="show installed CVE pack versions")
     p_cve_status.set_defaults(func=cmd_cve_status)
     p_cve_update = cve_sub.add_parser(
         "update", help="download the latest CVE packs from the configured channel"
