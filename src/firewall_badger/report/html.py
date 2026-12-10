@@ -159,6 +159,11 @@ def build_context(
         "iface_rows": iface_rows,
         "mgmt_rows": mgmt_rows,
         "pack_list": pack_list,
+        "has_cve_data": any(
+            rule.type == "version" and rule.cves
+            for pack in packs if pack.vendor in ("common", device.vendor)
+            for rule in pack.rules
+        ),
         "warnings": warnings,
     }
 

@@ -263,21 +263,12 @@ def _build_rule(raw: dict, pack_name: str) -> Rule:
 
 
 def builtin_pack_paths() -> list[Any]:
-    """Traversables for the built-in pack YAML files (public resources API).
-
-    Covers both behavioural packs (``vendors/*.yaml``) and the generated CVE
-    data packs (``vendors/cve/*.yaml``).
-    """
+    """Bundled configuration and policy packs (CVE packs are separate)."""
     root = resources.files("firewall_badger.vendors")
-    entries = []
-    for entry in sorted(root.iterdir(), key=lambda e: e.name):
-        if entry.name.endswith((".yaml", ".yml")):
-            entries.append(entry)
-        elif entry.name == "cve" and entry.is_dir():
-            for sub in sorted(entry.iterdir(), key=lambda e: e.name):
-                if sub.name.endswith((".yaml", ".yml")):
-                    entries.append(sub)
-    return entries
+    return sorted(
+        (p for p in root.iterdir() if p.is_file() and p.name.endswith((".yaml", ".yml"))),
+        key=lambda p: p.name,
+    )
 
 
 def downloaded_pack_paths() -> list[Path]:
@@ -287,7 +278,7 @@ def downloaded_pack_paths() -> list[Path]:
     directory = packs_dir()
     if not directory.is_dir():
         return []
-    return sorted(p for p in directory.glob("*.yaml") if p.is_file())
+    return sorted(p for p in directory.iterdir() if p.is_file() and p.suffix in (".yaml", ".yml"))
 
 
 def load_builtin_packs() -> list[RulePack]:
@@ -327,21 +318,14 @@ def load_packs(
     include_builtin: bool = True,
     include_downloaded: bool = True,
 ) -> list[RulePack]:
-    """Load all packs, with downloaded packs shadowing same-named bundled ones.
-
-    Precedence: a pack installed by ``cve update`` (user data dir) replaces the
-    bundled pack **with the same file name** — that is how refreshed CVE data
-    works without reinstalling the package. Explicit ``--rules`` packs always
-    load in addition.
-    """
-    by_file: dict[str, RulePack] = {}
-    if include_builtin:
-        for pack in load_builtin_packs():
-            by_file[Path(pack.source).name] = pack
+    """Load bundled checks, downloaded CVE packs, and explicit extras."""
+    packs = load_builtin_packs() if include_builtin else []
     if include_downloaded:
         for path in downloaded_pack_paths():
-            by_file[path.name] = load_pack(path)
-    packs: list[RulePack] = list(by_file.values())
+            pack = load_pack(path)
+            if any(rule.type != "version" for rule in pack.rules):
+                raise RulePackError([f"{path}: downloaded CVE packs must contain only version rules"])
+            packs.append(pack)
     for p in extra_paths or []:
         path = Path(p)
         if path.is_dir():

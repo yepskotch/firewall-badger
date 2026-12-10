@@ -1,0 +1,26 @@
+# Test fixture only: not shipped and not a source of advisory data.
+schema_version: 1
+pack:
+  name: Cisco FTD CVE fixture
+  vendor: cisco_ftd
+  version: "2026.10.28"
+  data_as_of: "2026-10-28"
+rules:
+  - id: FTD-CVE-2024-20353
+    type: version
+    title: Example version finding across release lines
+    severity: high
+    cves: [{id: CVE-2024-20353}]
+    affected:
+      - lines: ["7.2"]
+        fixed_in: "7.2.5"
+      - lines: ["7.4"]
+        fixed_in: "7.4.1"
+  - id: FTD-CVE-2023-20269
+    type: version
+    title: Example version finding
+    severity: medium
+    cves: [{id: CVE-2023-20269}]
+    affected:
+      - lines: ["7.2"]
+        fixed_in: "7.2.4"

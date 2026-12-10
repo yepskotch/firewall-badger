@@ -117,6 +117,9 @@
 
 <section class="card" id="summary">
   <h2>Executive summary</h2>
+  {% if not has_cve_data %}
+  <p class="cve-coverage-notice"><strong>CVE checks skipped:</strong> No CVE data was loaded for this device. Run <code>firewall-badger cve update</code> and regenerate the report with downloaded packs enabled. The risk score does not include CVE coverage.</p>
+  {% endif %}
   <div class="score-box">
     <div>
       <div class="score">{{ risk.band }}</div>

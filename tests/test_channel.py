@@ -65,7 +65,7 @@ def test_validate_manifest_rejects_bad_input():
     assert any("sha256" in issue for issue in channel.validate_manifest(bad_sha))
 
 
-def test_install_and_shadow(tmp_path):
+def test_install_and_load(tmp_path):
     out = build_sample_channel(tmp_path, version="2099.01.01")
     manifest = json.loads((out / "manifest.json").read_bytes())
     files = channel.fetch_packs(manifest, out.as_uri())  # file:// source
@@ -74,18 +74,12 @@ def test_install_and_shadow(tmp_path):
     assert written and written[0].parent == channel.packs_dir()
     assert (channel.packs_dir() / "manifest.json").is_file()
 
-    # downloaded pack shadows the bundled pack with the same filename
-    shadowed = [p for p in load_packs() if p.source.endswith("paloalto-cve.yaml")]
-    assert len(shadowed) == 1
-    assert shadowed[0].version == "2099.01.01"
-    assert shadowed[0].data_as_of == "2026-10-28"
+    loaded = [p for p in load_packs() if p.source.endswith("paloalto-cve.yaml")]
+    assert len(loaded) == 1
+    assert loaded[0].version == "2099.01.01"
+    assert loaded[0].data_as_of == "2026-10-28"
 
-    # pinning to bundled data ignores it
-    bundled = [
-        p for p in load_packs(include_downloaded=False) if p.source.endswith("paloalto-cve.yaml")
-    ]
-    assert len(bundled) == 1
-    assert bundled[0].version != "2099.01.01"
+    assert not any(p.data_as_of for p in load_packs(include_downloaded=False))
 
 
 def test_hash_mismatch_rejected(tmp_path):

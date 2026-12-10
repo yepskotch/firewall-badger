@@ -3,12 +3,11 @@ import pytest
 from firewall_badger.engine.evaluator import Evaluator
 from firewall_badger.model import AddressSpec, Device, SecurityRule, ServiceSpec
 from firewall_badger.parsers import parse_file
-from firewall_badger.rules import load_builtin_packs
 
 
 @pytest.fixture(scope="module")
-def packs():
-    return load_builtin_packs()
+def packs(cve_packs):
+    return cve_packs
 
 
 def finding_ids(findings):

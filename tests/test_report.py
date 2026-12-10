@@ -4,9 +4,9 @@ from firewall_badger.report import render_report
 from firewall_badger.rules import load_builtin_packs
 
 
-def test_report_renders_panos(examples_dir):
+def test_report_renders_panos(examples_dir, cve_packs):
     device = parse_file(examples_dir / "panos_config.xml")
-    packs = load_builtin_packs()
+    packs = cve_packs
     findings, warnings = Evaluator(packs).evaluate(device)
     html = render_report(device, findings, packs, warnings)
 

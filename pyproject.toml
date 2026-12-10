@@ -45,7 +45,6 @@ where = ["src"]
 [tool.setuptools.package-data]
 firewall_badger = [
     "vendors/*.yaml",
-    "vendors/cve/*.yaml",
     "report/templates/*",
     "rules/schema.json",
     "py.typed",
