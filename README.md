@@ -103,9 +103,9 @@ firewall-badger cve status                 # installed CVE pack versions
 firewall-badger cve update [--channel URL] [--token TOKEN] [--from-file ZIP]
                            [--remove-downloaded]
 firewall-badger rules validate [PACK...]   # default: built-in packs
-firewall-badger rules list                 # pack summary (versions, counts, source)
-firewall-badger rules list --all           # list every loaded rule
-firewall-badger rules list --type version --vendor paloalto --severity high
+firewall-badger rules list                 # policy and configuration pack summary
+firewall-badger rules list --all           # list all policy and configuration rules
+firewall-badger rules list --type config --vendor paloalto --severity high
 firewall-badger rules list --search smb    # search id/title/description
 firewall-badger rules list --json          # machine-readable (packs or rules)
 firewall-badger rules show PA-CVE-2024-3400 [--json]   # full detail for one rule
@@ -257,8 +257,8 @@ Packs with `vendor: common` apply to every analyzed device; others only to match
 devices. Load extras with `--rules` (file or directory, repeatable) or disable built-ins
 with `--no-default-rules`.
 
-To inspect what is loaded: `rules list` summarises packs (version, `data_as_of`, rule
-counts by type, bundled/downloaded), `rules list --all` or the `--vendor` / `--type` /
+`rules list` summarises policy and configuration packs; `cve status` lists installed CVE packs.
+For policy and configuration checks, `rules list --all` or the `--vendor` / `--type` /
 `--severity` / `--pack` / `--search` filters list individual rules, and
 `rules show <rule-id>` prints a rule's description, remediation, matching conditions and
 affected releases/CVEs. Both support `--json` for scripting.

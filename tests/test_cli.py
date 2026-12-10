@@ -58,12 +58,13 @@ def test_rules_validate_bad_pack(tmp_path):
     assert rc == cli.EXIT_ERROR
 
 
-def test_rules_list_pack_summary(monkeypatch, capsys):
+def test_rules_list_pack_summary(monkeypatch, capsys, installed_cve_fixture):
     monkeypatch.setenv("COLUMNS", "200")
     assert cli.main(["rules", "list"]) == cli.EXIT_OK
     out = capsys.readouterr().out
     assert "Rule packs" in out
     assert "Cisco FTD" in out
+    assert "CVE fixture" not in out
     assert "bundled" in out
     # summary mode must not dump individual rules
     assert "FTD-SSH-ANY" not in out
@@ -71,9 +72,10 @@ def test_rules_list_pack_summary(monkeypatch, capsys):
 
 def test_rules_list_filters(monkeypatch, capsys, installed_cve_fixture):
     monkeypatch.setenv("COLUMNS", "200")
-    assert cli.main(["rules", "list", "--type", "version", "--vendor", "paloalto"]) == cli.EXIT_OK
+    assert cli.main(["rules", "list", "--type", "config", "--vendor", "paloalto"]) == cli.EXIT_OK
     out = capsys.readouterr().out
-    assert "PA-CVE-" in out
+    assert "PA-MGMT-TELNET" in out
+    assert "PA-CVE-" not in out
     assert "FTD-SSH-ANY" not in out
 
 
