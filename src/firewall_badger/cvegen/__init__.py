@@ -7,8 +7,8 @@ YAML packs consumed by the engine and published to the CVE channel.
 
 Run as::
 
-    python -m firewall_badger.cvegen refresh --out src/firewall_badger/vendors/cve
-    python -m firewall_badger.cvegen channel --packs src/firewall_badger/vendors/cve --out channel
+    python -m firewall_badger.cvegen refresh --out packs
+    python -m firewall_badger.cvegen channel --packs packs --out channel
 """
 
 from .generate import merge_rules, refresh, write_pack

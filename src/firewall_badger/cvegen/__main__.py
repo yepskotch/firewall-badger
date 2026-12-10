@@ -26,7 +26,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_refresh = sub.add_parser("refresh", help="refresh generated CVE packs from NVD + CISA KEV")
     p_refresh.add_argument(
         "--out",
-        default="src/firewall_badger/vendors/cve",
+        default="packs",
         help="directory holding the generated <vendor>-cve.yaml packs",
     )
     p_refresh.add_argument(

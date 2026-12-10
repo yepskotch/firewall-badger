@@ -63,13 +63,13 @@ def test_rules_list_pack_summary(monkeypatch, capsys):
     assert cli.main(["rules", "list"]) == cli.EXIT_OK
     out = capsys.readouterr().out
     assert "Rule packs" in out
-    assert "Cisco FTD CVE data" in out
+    assert "Cisco FTD" in out
     assert "bundled" in out
     # summary mode must not dump individual rules
     assert "FTD-SSH-ANY" not in out
 
 
-def test_rules_list_filters(monkeypatch, capsys):
+def test_rules_list_filters(monkeypatch, capsys, installed_cve_fixture):
     monkeypatch.setenv("COLUMNS", "200")
     assert cli.main(["rules", "list", "--type", "version", "--vendor", "paloalto"]) == cli.EXIT_OK
     out = capsys.readouterr().out
@@ -97,7 +97,7 @@ def test_rules_list_json_filtered(capsys):
     assert all(rule["type"] == "filter" and rule["severity"] == "critical" for rule in payload["rules"])
 
 
-def test_rules_show_version_rule(monkeypatch, capsys):
+def test_rules_show_version_rule(monkeypatch, capsys, installed_cve_fixture):
     monkeypatch.setenv("COLUMNS", "200")
     assert cli.main(["rules", "show", "PA-CVE-2024-3400"]) == cli.EXIT_OK
     out = capsys.readouterr().out
@@ -107,7 +107,7 @@ def test_rules_show_version_rule(monkeypatch, capsys):
     assert "fixed in" in out or "known vulnerable" in out
 
 
-def test_rules_show_unknown_suggests(monkeypatch, capsys):
+def test_rules_show_unknown_suggests(monkeypatch, capsys, installed_cve_fixture):
     monkeypatch.setenv("COLUMNS", "200")
     assert cli.main(["rules", "show", "PA-CVE-2024-340"]) == cli.EXIT_ERROR
     out = capsys.readouterr().out
@@ -148,28 +148,42 @@ def test_nvd_notice_in_analyze_output(monkeypatch, capsys, tmp_path, examples_di
     monkeypatch.setenv("COLUMNS", "200")
     rc = cli.main(["analyze", "-i", str(examples_dir / "panos_config.xml"), "-o", str(tmp_path / "r.html")])
     assert rc == 0
-    assert "not endorsed or certified by the NVD" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "not endorsed or certified by the NVD" in output
+    assert "CVE checks skipped" in output
+    html = (tmp_path / "r.html").read_text()
+    assert "CVE checks skipped" in html
+    assert "COMMON-ACL-ANY-ANY" in html
+    assert "PA-CVE-2024-3400" not in html
 
 
-def test_cve_update_requires_channel(monkeypatch):
-    monkeypatch.delenv("FIREWALL_BADGER_CHANNEL", raising=False)
-    assert cli.main(["cve", "update"]) == cli.EXIT_ERROR
+def test_cve_update_uses_public_channel_without_token(monkeypatch):
+    from firewall_badger import channel
+
+    def load_manifest(source, token):
+        assert source == "https://raw.githubusercontent.com/yepskotch/firewall-badger-cve-data/cve-data/"
+        assert token is None
+        return {"packs": []}
+
+    monkeypatch.setenv("FIREWALL_BADGER_CHANNEL_TOKEN", "old-private-channel-token")
+    monkeypatch.setattr(channel, "load_manifest", load_manifest)
+    assert cli.main(["cve", "update"]) == cli.EXIT_OK
 
 
-def test_cve_update_install_shadow_and_remove(tmp_path, examples_dir):
-    from pathlib import Path
+def test_cve_update_install_and_remove(tmp_path, examples_dir):
+    from conftest import CVE_FIXTURES
 
     import yaml
 
     from firewall_badger import channel
     from firewall_badger.rules import load_packs
 
-    builtin = Path(__file__).parent.parent / "src/firewall_badger/vendors/cve/paloalto-cve.yaml"
+    fixture = CVE_FIXTURES / "paloalto-cve.yaml"
     src = tmp_path / "packs-src"
     src.mkdir()
     # Modify via YAML (not string replacement): generated packs are re-dumped
     # by yaml.safe_dump, so quoting/spacing of the version line varies.
-    doc = yaml.safe_load(builtin.read_text())
+    doc = yaml.safe_load(fixture.read_text())
     doc["pack"]["version"] = "2099.12.31"
     (src / "paloalto-cve.yaml").write_text(yaml.safe_dump(doc))
     out = tmp_path / "channel"
@@ -177,11 +191,17 @@ def test_cve_update_install_shadow_and_remove(tmp_path, examples_dir):
 
     assert cli.main(["cve", "update", "--channel", out.as_uri()]) == cli.EXIT_OK
 
-    shadowed = [p for p in load_packs() if p.source.endswith("paloalto-cve.yaml")]
-    assert len(shadowed) == 1
-    assert shadowed[0].version == "2099.12.31"
+    loaded = [p for p in load_packs() if p.source.endswith("paloalto-cve.yaml")]
+    assert len(loaded) == 1
+    assert loaded[0].version == "2099.12.31"
 
-    # analysis can pin itself to the bundled data
+    config = str(examples_dir / "panos_config.xml")
+    covered = tmp_path / "covered.html"
+    assert cli.main(["analyze", "-i", config, "-o", str(covered)]) == cli.EXIT_OK
+    assert "PA-CVE-2024-3400" in covered.read_text()
+    assert "CVE checks skipped" not in covered.read_text()
+
+    # Analysis can opt out of installed CVE data.
     rc = cli.main(
         [
             "analyze", "-i", str(examples_dir / "panos_config.xml"),
@@ -189,6 +209,7 @@ def test_cve_update_install_shadow_and_remove(tmp_path, examples_dir):
         ]
     )
     assert rc == 0
+    assert "CVE checks skipped" in (tmp_path / "pinned.html").read_text()
 
     assert cli.main(["cve", "update", "--remove-downloaded"]) == cli.EXIT_OK
     if channel.packs_dir().exists():
@@ -197,16 +218,12 @@ def test_cve_update_install_shadow_and_remove(tmp_path, examples_dir):
 
 def test_cve_update_from_zip(tmp_path):
     import zipfile
-    from pathlib import Path
-
+    from conftest import CVE_FIXTURES
     from firewall_badger import channel
 
     src = tmp_path / "packs-src"
     src.mkdir()
-    (src / "paloalto-cve.yaml").write_bytes(
-        (Path(__file__).parent.parent
-         / "src/firewall_badger/vendors/cve/paloalto-cve.yaml").read_bytes()
-    )
+    (src / "paloalto-cve.yaml").write_bytes((CVE_FIXTURES / "paloalto-cve.yaml").read_bytes())
     out = tmp_path / "channel"
     channel.build_channel(src, out)
     archive = tmp_path / "cve-channel.zip"

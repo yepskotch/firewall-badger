@@ -157,7 +157,10 @@ def install_packs(files: dict[str, bytes], manifest: dict) -> list[Path]:
         except yaml.YAMLError as exc:
             issues.append(f"{name}: YAML parse error: {exc}")
             continue
-        issues.extend(f"{name}: {issue}" for issue in validate_pack_data(data))
+        pack_issues = validate_pack_data(data)
+        issues.extend(f"{name}: {issue}" for issue in pack_issues)
+        if not pack_issues and any(rule["type"] != "version" for rule in data["rules"]):
+            issues.append(f"{name}: downloaded CVE packs must contain only version rules")
     if issues:
         raise ChannelError(
             "downloaded packs failed validation (nothing installed):\n"

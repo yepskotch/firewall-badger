@@ -86,7 +86,7 @@ firewall-badger analyze -i config.set --rules my-pack.yaml --rules packs/
 firewall-badger detect mystery-export.bin
 
 # Refresh CVE data from a channel (explicit, opt-in network action)
-firewall-badger cve update --channel https://raw.githubusercontent.com/<owner>/<org>/cve-data/
+firewall-badger cve update
 firewall-badger cve status
 ```
 
@@ -99,7 +99,7 @@ firewall-badger analyze -i FILE|DIR [-o OUT] [--vendor auto|cisco_ftd|paloalto]
                         [--no-downloaded-packs]
                         [--template-dir DIR] [--title TEXT]
                         [--fail-at none|info|low|medium|high|critical]
-firewall-badger cve status                 # bundled vs downloaded pack versions
+firewall-badger cve status                 # installed CVE pack versions
 firewall-badger cve update [--channel URL] [--token TOKEN] [--from-file ZIP]
                            [--remove-downloaded]
 firewall-badger rules validate [PACK...]   # default: built-in packs
@@ -237,7 +237,7 @@ versions without naming a fixed build (common in NVD for Cisco/PAN-OS), an entry
 `affected_upto` (highest known-afflicted version on the line) instead of `fixed_in`,
 and the report says the fix level was not published.
 
-> **Important:** the bundled CVE data is a *curated static snapshot* (see each pack's
+> **Important:** the downloaded CVE data is a *point-in-time snapshot* (see each pack's
 > description). Always verify affected versions and fixes against current vendor
 > advisories before acting on findings.
 
@@ -265,77 +265,27 @@ affected releases/CVEs. Both support `--json` for scripting.
 
 ## CVE data maintenance
 
-CVE/version checks live in dedicated, machine-refreshed packs under
-`src/firewall_badger/vendors/cve/` (`cisco_ftd-cve.yaml`, `paloalto-cve.yaml`),
-separate from the hand-written behavioural packs. Each pack declares a `data_as_of`
-date and each CVE entry records its `source` URL, `retrieved` date and CISA **KEV**
-(known-exploited) membership, which is shown as a badge in reports. Generated rules
-keep stable ids (`PA-CVE-…`, `FTD-CVE-…`); a refresh replaces a curated entry only
-when NVD is at least as precise — entries with exact fixed builds are preferred over
-`affected_upto` bounds.
+The app ships only policy and configuration checks. Install the CVE packs once with
+`firewall-badger cve update`; subsequent analysis works offline. Without data for
+an appliance, the CLI and HTML report explicitly mark CVE checks as skipped.
 
-### How updates flow
-
-```
-daily  ┌ GitHub Action: cve-refresh ───────────────────────────────┐
-       │ cvegen refresh → NVD + CISA KEV → merge into packs       │
-       │ validate → open PR (review + merge)                      │
-       └──────────────────────┬───────────────────────────────────┘
-                              ▼ merge to main
-       ┌ GitHub Action: cve-channel ──────────────────────────────┐
-       │ build packs/ + manifest.json (SHA-256) → publish to the  │
-       │ cve-data branch + dated GitHub release with a zip        │
-       └──────────────────────┬───────────────────────────────────┘
-                              ▼
-                    firewall-badger cve update
-              (verify hashes → schema-validate → install)
-```
-
-- **Refresh** (`.github/workflows/cve-refresh.yml`, daily cron + manual dispatch) runs
-  `python -m firewall_badger.cvegen refresh`, which queries several versionless CPE
-  prefixes per vendor (Cisco has used multiple FTD product names; PAN-OS lives under
-  `paloaltonetworks:pan-os`), pulls CVSS scores and the CISA KEV catalog, and
-  **merges** the converted data into the existing packs. NVD encodes much of the
-  Cisco/PAN-OS data as enumerated affected versions rather than ranges, so entries
-  become `fixed_in` when a range is available and `affected_upto` otherwise; ranges
-  spanning release lines and unparseable version strings are skipped (never guessed).
-  Entries are append/update-only: a failed or partial fetch can never delete data, and
-  curated vendor-advisory entries are preserved unless NVD returns the same CVE. The
-  workflow validates every pack and opens a PR for review.
-- **Publish** (`.github/workflows/cve-channel.yml`) builds the channel directory
-  (`packs/` + `manifest.json` with sizes and SHA-256s), pushes it to the `cve-data`
-  branch and attaches a `cve-channel.zip` to a dated release.
-- **Consume**: `firewall-badger cve update --channel <url>` downloads the manifest,
-  verifies hashes, schema-validates the packs and installs them into the user data
-  directory. Downloaded packs **shadow bundled packs with the same file name**;
-  `analyze --no-downloaded-packs` pins a run to the bundled snapshot.
-
-Packages published to PyPI always bundle whatever CVE data was merged at release time —
-the channel lets installed copies stay current between releases.
-
-### Commands
+The public [firewall-badger-cve-data](https://github.com/yepskotch/firewall-badger-cve-data)
+repository owns the scheduled refresh and publishing. The generator stays here
+so it shares the analyzer's pack schema and version parsing. The public channel
+requires no credentials. The update command verifies pack hashes and schema
+before installation. Existing downloaded packs continue to work.
 
 | Command | Purpose |
 |---|---|
-| `firewall-badger cve status` | bundled vs downloaded pack versions and data dates |
-| `firewall-badger cve update --channel URL` | fetch + install the latest packs |
-| `firewall-badger cve update --from-file cve-channel.zip` | air-gapped install from a release artifact |
-| `firewall-badger cve update --remove-downloaded` | revert to the bundled data |
+| `firewall-badger cve update` | Install or refresh the packs from the public channel |
+| `firewall-badger cve status` | Inspect installed pack versions and dates |
+| `firewall-badger cve update --from-file cve-channel.zip` | Install offline from a data release |
+| `firewall-badger cve update --remove-downloaded` | Remove installed CVE data |
 
-Configure a default channel with `--channel` or `FIREWALL_BADGER_CHANNEL`. Private
-channels/repositories need `--token` or `FIREWALL_BADGER_CHANNEL_TOKEN` (sent as a
-bearer token). The channel is any base URL containing `manifest.json` and `packs/` —
-e.g. `https://raw.githubusercontent.com/<owner>/<repo>/cve-data/`.
-
-### Running the generator locally
-
-```bash
-# refresh generated CVE packs (NVD_API_KEY is optional but raises rate limits)
-python -m firewall_badger.cvegen refresh --out src/firewall_badger/vendors/cve
-
-# build a channel directory / zip for manual distribution
-python -m firewall_badger.cvegen channel --packs src/firewall_badger/vendors/cve --out channel
-```
+Use `--channel` or `FIREWALL_BADGER_CHANNEL` for a custom mirror; clear any old
+private-channel override to use the new default. `analyze --no-downloaded-packs`
+ignores installed data. To run the generator locally, point
+`python -m firewall_badger.cvegen refresh --out DIR` at a separate data directory.
 
 ## Reports
 

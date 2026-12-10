@@ -7,25 +7,15 @@ from firewall_badger.rules import RulePackError, builtin_pack_paths, load_builti
 
 def test_builtin_packs_load_and_validate():
     names = {Path(str(p)).name for p in builtin_pack_paths()}
-    assert {"common.yaml", "cisco_ftd.yaml", "paloalto.yaml"} <= names
-    # generated CVE data lives in its own per-vendor packs
-    assert {"cisco_ftd-cve.yaml", "paloalto-cve.yaml"} <= names
+    assert names == {"common.yaml", "cisco_ftd.yaml", "paloalto.yaml"}
 
     packs = load_builtin_packs()
-    by_name = {p.name: p for p in packs}
-    assert set(by_name) >= {
-        "Common",
-        "Cisco FTD",
-        "Palo Alto PAN-OS",
-        "Cisco FTD CVE data",
-        "Palo Alto PAN-OS CVE data",
-    }
+    assert {p.name for p in packs} == {"Common", "Cisco FTD", "Palo Alto PAN-OS"}
     for pack in packs:
         assert pack.rules, f"pack {pack.name} has no rules"
         ids = [r.id for r in pack.rules]
         assert len(ids) == len(set(ids)), f"duplicate ids in {pack.name}"
-        if pack.source.endswith("-cve.yaml"):
-            assert pack.data_as_of, f"CVE pack {pack.name} must declare data_as_of"
+        assert all(rule.type != "version" for rule in pack.rules)
 
 
 def test_common_pack_applies_to_all_vendors():

@@ -18,10 +18,7 @@ from .rules import RulePackError, load_packs
 VENDORS = ("auto", "cisco_ftd", "paloalto")
 FORMATS = ("auto", "ftd_cli", "fmc_bundle", "panos_xml", "panos_set")
 
-# Default CVE channel (base URL containing manifest.json + packs/).
-# Intentionally empty until the repository/channel has a stable public URL:
-# users configure it via --channel or $FIREWALL_BADGER_CHANNEL in the meantime.
-DEFAULT_CHANNEL = ""
+DEFAULT_CHANNEL = "https://raw.githubusercontent.com/yepskotch/firewall-badger-cve-data/cve-data/"
 
 # Required by the NVD API terms of service: must be displayed prominently.
 NVD_NOTICE = "This product uses the NVD API but is not endorsed or certified by the NVD."
@@ -100,6 +97,7 @@ def cmd_analyze(args) -> int:
         if out_file.suffix.lower() not in (".html", ".htm"):
             out_file = out_file.with_suffix(".html")
 
+    evaluator = Evaluator(packs)
     total_findings = 0
     parse_failures = 0
     successes = 0
@@ -115,7 +113,14 @@ def cmd_analyze(args) -> int:
             continue
         successes += 1
 
-        findings, warnings = Evaluator(packs).evaluate(device)
+        applicable_packs = evaluator.packs_for(device)
+        if not any(rule.type == "version" and rule.cves for pack in applicable_packs for rule in pack.rules):
+            hint = (
+                "Remove --no-downloaded-packs to use installed CVE packs."
+                if args.no_downloaded_packs else "Run `firewall-badger cve update` to install CVE data."
+            )
+            console.print(f"  [yellow]CVE checks skipped:[/yellow] no CVE data for {device.vendor}. {hint}")
+        findings, warnings = evaluator.evaluate(device)
         counts = counts_by_severity(findings)
         total_findings += len(findings)
 
@@ -128,7 +133,7 @@ def cmd_analyze(args) -> int:
         write_report(
             device,
             findings,
-            packs,
+            applicable_packs,
             warnings,
             out_path,
             title=title,
@@ -528,7 +533,7 @@ def cmd_cve_status(_args) -> int:
     console.print(table)
     if downloaded_pack_paths():
         console.print(
-            f"Downloaded packs in [bold]{packs_dir()}[/bold] shadow bundled packs with the same file name."
+            f"Downloaded CVE packs are stored in [bold]{packs_dir()}[/bold]."
         )
     else:
         console.print(
@@ -544,11 +549,12 @@ def cmd_cve_update(args) -> int:
 
     if args.remove_downloaded:
         removed = remove_downloaded()
-        console.print(f"Removed {removed} downloaded pack file(s); bundled data is in use again.")
+        console.print(f"Removed {removed} downloaded pack file(s). Run `firewall-badger cve update` to restore CVE coverage.")
         console.print(f"[dim]{NVD_NOTICE}[/dim]")
         return EXIT_OK
 
-    source = args.from_file or args.channel or os.environ.get("FIREWALL_BADGER_CHANNEL") or DEFAULT_CHANNEL
+    custom_channel = args.channel or os.environ.get("FIREWALL_BADGER_CHANNEL")
+    source = args.from_file or custom_channel or DEFAULT_CHANNEL
     if not source:
         console.print("[red]error:[/red] no CVE channel configured.")
         console.print(
@@ -556,7 +562,8 @@ def cmd_cve_update(args) -> int:
             "(the base URL of the channel, e.g. the cve-data branch of the project repository)."
         )
         return EXIT_ERROR
-    token = args.token or os.environ.get("FIREWALL_BADGER_CHANNEL_TOKEN")
+    # Never send credentials for an old private channel to the public default.
+    token = (args.token or os.environ.get("FIREWALL_BADGER_CHANNEL_TOKEN")) if custom_channel and not args.from_file else None
 
     try:
         manifest = load_manifest(source, token)
@@ -607,7 +614,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_analyze.add_argument(
         "--no-downloaded-packs",
         action="store_true",
-        help="ignore packs installed by `cve update` (pin to bundled data)",
+        help="ignore CVE packs installed by `cve update`",
     )
     p_analyze.add_argument("--template-dir", help="directory of custom Jinja2 templates")
     p_analyze.add_argument("--title", help="report title")
@@ -661,7 +668,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_cve_update.add_argument(
         "--remove-downloaded",
         action="store_true",
-        help="delete downloaded packs and revert to bundled data",
+        help="delete downloaded CVE packs",
     )
     p_cve_update.set_defaults(func=cmd_cve_update)
 

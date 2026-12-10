@@ -1,0 +1,25 @@
+# Test fixture only: not shipped and not a source of advisory data.
+schema_version: 1
+pack:
+  name: Palo Alto PAN-OS CVE fixture
+  vendor: paloalto
+  version: "2026.10.28"
+  data_as_of: "2026-10-28"
+rules:
+  - id: PA-CVE-2024-3400
+    type: version
+    title: Example version finding
+    severity: critical
+    recommendation: Consult the vendor advisory.
+    cves: [{id: CVE-2024-3400, kev: true}]
+    affected:
+      - lines: ["10.2"]
+        fixed_in: "10.2.9-h1"
+  - id: PA-CVE-2024-0012
+    type: version
+    title: Example version finding with inclusive bound
+    severity: high
+    cves: [{id: CVE-2024-0012}]
+    affected:
+      - lines: ["10.2"]
+        affected_upto: "10.2.8"
