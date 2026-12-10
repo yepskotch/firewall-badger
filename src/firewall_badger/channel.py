@@ -11,7 +11,7 @@ branch, or zipped for air-gapped transfer) containing::
 The manifest lists every pack with its SHA-256 and size. Clients download the
 manifest, verify hashes, validate the packs against the rule-pack schema, and
 install them atomically into the user data dir. Downloads are explicit
-(``firewall-badger cve update``); ``analyze`` itself never touches the network.
+(``firewall-badger cve install``); ``analyze`` itself never touches the network.
 """
 
 from __future__ import annotations

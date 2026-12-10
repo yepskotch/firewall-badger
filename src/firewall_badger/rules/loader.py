@@ -272,7 +272,7 @@ def builtin_pack_paths() -> list[Any]:
 
 
 def downloaded_pack_paths() -> list[Path]:
-    """Packs installed by ``firewall-badger cve update`` in the user data dir."""
+    """Packs installed by ``firewall-badger cve install`` in the user data dir."""
     from ..datadir import packs_dir
 
     directory = packs_dir()

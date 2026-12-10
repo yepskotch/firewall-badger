@@ -28,7 +28,7 @@ config file → format detection → parser → normalized model
 - **CVE and software-version assessment** — compares the running software version
   against per-vendor CVE data (affected release lines, first fixed builds, CVSS scores,
   CISA KEV flags) refreshed on a schedule from NVD + CISA KEV and downloadable via
-  `cve update`
+  `cve install`
 - **Multi-vendor firewall auditing** — Cisco FTD (FMC exports and CLI configs) and
   Palo Alto PAN-OS (XML and `set` exports) today; a new vendor is one parser plus one
   rule pack, not new engine code
@@ -70,6 +70,9 @@ firewall-badger --version
 ## Quickstart
 
 ```bash
+# First run: install the CVE data used for software-version checks
+firewall-badger cve install
+
 # Single config
 firewall-badger analyze -i panos-config.xml -o report.html
 
@@ -85,8 +88,8 @@ firewall-badger analyze -i config.set --rules my-pack.yaml --rules packs/
 # Debug format detection
 firewall-badger detect mystery-export.bin
 
-# Refresh CVE data from a channel (explicit, opt-in network action)
-firewall-badger cve update
+# Refresh CVE data later
+firewall-badger cve install
 firewall-badger cve status
 ```
 
@@ -96,15 +99,16 @@ firewall-badger cve status
 firewall-badger analyze -i FILE|DIR [-o OUT] [--vendor auto|cisco_ftd|paloalto]
                         [--format auto|ftd_cli|fmc_bundle|panos_xml|panos_set]
                         [--rules DIR|FILE ...] [--no-default-rules]
-                        [--no-downloaded-packs]
+                        [--without-cve]
                         [--template-dir DIR] [--title TEXT]
                         [--fail-at none|info|low|medium|high|critical]
 firewall-badger cve status                 # installed CVE pack versions
-firewall-badger cve update [--channel URL] [--token TOKEN] [--from-file ZIP]
+firewall-badger cve install [--channel URL] [--token TOKEN] [--from-file ZIP]
                            [--remove-downloaded]
 firewall-badger rules validate [PACK...]   # default: built-in packs
 firewall-badger rules list                 # policy and configuration pack summary
-firewall-badger rules list --all           # list all policy and configuration rules
+firewall-badger rules list --all           # list policy and configuration rules
+firewall-badger rules show PA-MGMT-TELNET # show a rule's full detail
 firewall-badger rules list --type config --vendor paloalto --severity high
 firewall-badger rules list --search smb    # search id/title/description
 firewall-badger rules list --json          # machine-readable (packs or rules)
@@ -266,7 +270,7 @@ affected releases/CVEs. Both support `--json` for scripting.
 ## CVE data maintenance
 
 The app ships only policy and configuration checks. Install the CVE packs once with
-`firewall-badger cve update`; subsequent analysis works offline. Without data for
+`firewall-badger cve install`; subsequent analysis works offline. Without data for
 an appliance, the CLI and HTML report explicitly mark CVE checks as skipped.
 
 The public [firewall-badger-cve-data](https://github.com/yepskotch/firewall-badger-cve-data)
@@ -277,13 +281,13 @@ before installation. Existing downloaded packs continue to work.
 
 | Command | Purpose |
 |---|---|
-| `firewall-badger cve update` | Install or refresh the packs from the public channel |
+| `firewall-badger cve install` | Install or refresh the packs from the public channel |
 | `firewall-badger cve status` | Inspect installed pack versions and dates |
-| `firewall-badger cve update --from-file cve-channel.zip` | Install offline from a data release |
-| `firewall-badger cve update --remove-downloaded` | Remove installed CVE data |
+| `firewall-badger cve install --from-file cve-channel.zip` | Install offline from a data release |
+| `firewall-badger cve install --remove-downloaded` | Remove installed CVE data |
 
 Use `--channel` or `FIREWALL_BADGER_CHANNEL` for a custom mirror; clear any old
-private-channel override to use the new default. `analyze --no-downloaded-packs`
+private-channel override to use the new default. `analyze --without-cve`
 ignores installed data. To run the generator locally, point
 `python -m firewall_badger.cvegen refresh --out DIR` at a separate data directory.
 
@@ -358,7 +362,7 @@ and one rule pack.
   App-ID-based rules; those rules are flagged by an informational check instead.
 - **No NAT-based exposure analysis yet** — reachability is assessed from security rules.
 - **CVE data ages between refreshes.** Bundled packs are a point-in-time snapshot —
-  run `firewall-badger cve update` for fresher data. Reports show each pack's
+  run `firewall-badger cve install` for fresher data. Reports show each pack's
   `data_as_of` date. Generated ranges come from NVD and are deliberately conservative;
   verify affected ranges and fixed builds against vendor advisories before acting.
 
