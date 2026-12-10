@@ -408,3 +408,292 @@ rules:
       service:
         protocol: tcp
         ports: [2375]
+
+  - id: COMMON-ACL-RSH-ANY
+    type: filter
+    title: "Legacy remote shell services reachable from any source"
+    severity: critical
+    description: >-
+      A rule permits rsh, rlogin or rexec (TCP 512-514) from any source. These
+      legacy protocols provide no meaningful protection for credentials or
+      command traffic and should not be reachable on modern networks.
+    recommendation: >-
+      Disable the legacy remote-shell services and migrate all administration
+      to SSH. Restrict any remaining access to a single management host.
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: ["512-514"]
+
+  - id: COMMON-ACL-RPC-ANY
+    type: filter
+    title: "RPC service location and MSRPC endpoints reachable from any source"
+    severity: high
+    description: >-
+      A rule permits RPCbind (111) or MSRPC/DCOM endpoint mapping (135) from
+      any source. These services expose a large amount of internal structure
+      and are frequent targets for discovery and exploitation.
+    recommendation: >-
+      Restrict RPC services to the specific application servers and clients
+      that require them, and remove broad RPC reachability.
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: any
+        ports: [111, 135]
+
+  - id: COMMON-ACL-RSYNC-ANY
+    type: filter
+    title: "Rsync reachable from any source"
+    severity: high
+    description: >-
+      A rule permits rsync (TCP 873) from any source. Rsync modules are often
+      exposed without authentication and can allow file disclosure or upload.
+    recommendation: >-
+      Restrict rsync to trusted backup hosts, require authentication/SSH
+      transport where supported, and review published module permissions.
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [873]
+
+  - id: COMMON-ACL-X11-ANY
+    type: filter
+    title: "X11 display access reachable from any source"
+    severity: high
+    description: >-
+      A rule permits X11 (TCP 6000-6005) from any source. Unprotected X11 can
+      expose screen contents, keystrokes and remote GUI control.
+    recommendation: >-
+      Disable remote X11 access and tunnel required sessions over SSH instead.
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: ["6000-6005"]
+
+  - id: COMMON-ACL-IPMI-ANY
+    type: filter
+    title: "IPMI/BMC management reachable from any source"
+    severity: critical
+    description: >-
+      A rule permits IPMI (UDP 623) from any source. Baseboard management
+      controllers provide out-of-band power and console control and must never
+      be exposed to untrusted networks.
+    recommendation: >-
+      Restrict BMC access to a dedicated management network or VPN and verify
+      that no other rule exposes the controller's web or SSH interfaces.
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: udp
+        ports: [623]
+
+  - id: COMMON-ACL-MEMCACHED-ANY
+    type: filter
+    title: "Memcached reachable from any source"
+    severity: high
+    description: >-
+      A rule permits Memcached (11211) from any source. Unauthenticated
+      Memcached exposes cached data and, over UDP, can be abused for
+      amplification attacks.
+    recommendation: >-
+      Restrict Memcached to application subnets and enable SASL/TLS where
+      supported. Disable UDP unless it is explicitly required.
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: any
+        ports: [11211]
+
+  - id: COMMON-ACL-ELASTICSEARCH-ANY
+    type: filter
+    title: "Elasticsearch reachable from any source"
+    severity: high
+    description: >-
+      A rule permits Elasticsearch (TCP 9200) from any source. Unprotected
+      Elasticsearch APIs can disclose indexes and allow destructive actions.
+    recommendation: >-
+      Restrict Elasticsearch to application and administration networks and
+      enable authentication, TLS and role-based access control.
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [9200]
+
+  - id: COMMON-ACL-COUCHDB-ANY
+    type: filter
+    title: "CouchDB reachable from any source"
+    severity: high
+    description: >-
+      A rule permits CouchDB (TCP 5984) from any source. An exposed CouchDB
+      API can disclose or modify databases and provide administrative access.
+    recommendation: >-
+      Restrict CouchDB to trusted application and management networks and
+      require authentication for every database and admin endpoint.
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [5984]
+
+  - id: COMMON-ACL-ETCD-ANY
+    type: filter
+    title: "etcd reachable from any source"
+    severity: critical
+    description: >-
+      A rule permits etcd (TCP 2379) from any source. etcd commonly holds
+      cluster configuration and secrets, including credentials for other
+      systems. Public exposure can lead to full cluster compromise.
+    recommendation: >-
+      Restrict etcd to control-plane peers and required management networks,
+      and require client certificate authentication and TLS.
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [2379]
+
+  - id: COMMON-ACL-KUBELET-ANY
+    type: filter
+    title: "Kubernetes Kubelet API reachable from any source"
+    severity: critical
+    description: >-
+      A rule permits the Kubelet API (TCP 10250) from any source. Unprotected
+      Kubelet endpoints can expose pod metadata, logs and command execution.
+    recommendation: >-
+      Restrict Kubelet access to the control plane and monitoring systems and
+      require authentication and authorization for every endpoint.
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [10250]
+
+  - id: COMMON-ACL-JMX-ANY
+    type: filter
+    title: "JMX / Java RMI reachable from any source"
+    severity: high
+    description: >-
+      A rule permits JMX/RMI (TCP 1099 or 9010) from any source. Java
+      management interfaces can expose sensitive operations and unsafe
+      deserialization attack paths.
+    recommendation: >-
+      Restrict JMX/RMI to management networks and require authentication,
+      TLS and explicit endpoint firewalling on application hosts.
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [1099, 9010]
+
+  - id: COMMON-ACL-PROXY-ANY
+    type: filter
+    title: "Proxy or SOCKS services reachable from any source"
+    severity: high
+    description: >-
+      A rule permits HTTP proxy (3128) or SOCKS (1080) from any source. Open
+      proxies and tunnels are routinely abused for egress bypass, scanning
+      and anonymised command-and-control traffic.
+    recommendation: >-
+      Restrict proxy access to authorised networks, require authentication,
+      and log and monitor outbound proxy destinations.
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: tcp
+        ports: [3128, 1080]
+
+  - id: COMMON-ACL-NETBIOS-UDP-ANY
+    type: filter
+    title: "NetBIOS naming/discovery services reachable from any source"
+    severity: high
+    description: >-
+      A rule permits NetBIOS name and datagram services (UDP 137-138) from
+      any source. These legacy services leak host and domain information and
+      can assist spoofing and lateral movement.
+    recommendation: >-
+      Restrict NetBIOS to the legacy segments that require it and prefer SMB
+      over TCP 445 with modern name resolution where possible.
+    match:
+      action: permit
+      source_any: true
+      service:
+        protocol: udp
+        ports: [137, 138]
+
+  - id: COMMON-ACL-UNTRUSTED-MGMT-INBOUND
+    type: filter
+    title: "Management services exposed inbound from an untrusted zone"
+    severity: critical
+    description: >-
+      A rule from an external/untrusted zone to an internal zone permits
+      remote administration services (SSH, Telnet, RDP, VNC or WinRM).
+      Management-plane exposure substantially increases compromise risk.
+    recommendation: >-
+      Remove direct management access from untrusted networks. Use a VPN or
+      bastion with MFA, then permit only that controlled path to management
+      destinations.
+    match:
+      action: permit
+      src_zone: ["untrust", "outside", "wan", "internet", "untrusted", "isp"]
+      dst_zone: ["trust", "dmz", "internal", "inside", "lan"]
+      require_zones: true
+      service:
+        protocol: tcp
+        ports: [22, 23, 3389, 5985, 5986, "5900-5906"]
+
+  - id: COMMON-ACL-EGRESS-FILE-TRANSFER
+    type: filter
+    title: "Internal zones have broad outbound file-transfer access"
+    severity: medium
+    description: >-
+      A rule permits outbound FTP, TFTP, rsync, SMB or NetBIOS from an
+      internal zone to an external/untrusted zone. Unrestricted file-transfer
+      egress can expose internal data and bypass expected egress controls.
+    recommendation: >-
+      Restrict outbound file transfer to explicit repositories and transfer
+      systems. Prefer SFTP or managed transfer gateways and monitor egress.
+    match:
+      action: permit
+      src_zone: ["trust", "dmz", "internal", "inside", "lan"]
+      dst_zone: ["untrust", "outside", "wan", "internet", "untrusted", "isp"]
+      require_zones: true
+      service:
+        protocol: any
+        ports: [21, 69, 873, 137, 138, 139, 445]
+
+  - id: COMMON-ACL-EGRESS-PROXY
+    type: filter
+    title: "Internal zones have outbound proxy/SOCKS access to untrusted zones"
+    severity: medium
+    description: >-
+      A rule permits HTTP proxy or SOCKS from an internal zone to an external
+      zone. Unapproved proxy services can provide an alternate egress path and
+      conceal the real source or destination of traffic.
+    recommendation: >-
+      Permit proxy traffic only to approved corporate proxy infrastructure and
+      inspect the destinations and authentication used by those services.
+    match:
+      action: permit
+      src_zone: ["trust", "dmz", "internal", "inside", "lan"]
+      dst_zone: ["untrust", "outside", "wan", "internet", "untrusted", "isp"]
+      require_zones: true
+      service:
+        protocol: tcp
+        ports: [3128, 1080]

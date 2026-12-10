@@ -149,7 +149,7 @@ rules:
 
   - id: PA-RULE-UNTRUST-SMB
     type: filter
-    title: "SMB allowed from an untrusted zone"
+    title: "SMB allowed inbound from an untrusted zone"
     severity: critical
     description: >-
       A rule permits SMB (445/139) into an external/untrusted-facing zone.
@@ -162,7 +162,9 @@ rules:
       - "https://www.ncsc.gov.uk/collection/device-security-guidance"
     match:
       action: permit
-      dst_zone: ["untrust", "outside", "wan", "internet", "untrusted", "isp"]
+      src_zone: ["untrust", "outside", "wan", "internet", "untrusted", "isp"]
+      dst_zone: ["trust", "dmz", "internal", "inside", "lan"]
+      require_zones: true
       service:
         protocol: tcp
         ports: [445, 139]

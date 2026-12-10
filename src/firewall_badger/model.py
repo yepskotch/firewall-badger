@@ -90,7 +90,7 @@ class ServiceSpec:
             parts.append("application-default")
         for proto in sorted(self.protocols):
             ports = self.protocols[proto]
-            parts.append(f"{proto}/{'ALL' if not ports else ','.join(ports)}")
+            parts.append(f"{proto}/{'ALL' if not ports else ','.join(map(str, ports))}")
         if self.unresolved:
             parts.append("unresolved: " + ", ".join(self.unresolved))
         return " ".join(parts) or "unknown"
