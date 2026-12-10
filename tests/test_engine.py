@@ -23,7 +23,9 @@ def test_panos_xml_findings(packs, examples_dir):
     assert "COMMON-ACL-SMB-ANY" in ids
     assert "COMMON-ACL-RDP-ANY" in ids
     assert "COMMON-ACL-FTP-ANY" in ids
-    assert "COMMON-ACL-HTTP-ANY" in ids
+    # Broad any/any rules must not generate port-specific findings.
+    assert "COMMON-ACL-HTTP-ANY" not in ids
+    assert "COMMON-ACL-TELNET-ANY" not in ids
     assert "PA-MGMT-PERMITTED-IP-ANY" in ids
     assert "PA-MGMT-TELNET" in ids
     assert "PA-MGMT-SNMP-V2C" in ids
@@ -31,12 +33,6 @@ def test_panos_xml_findings(packs, examples_dir):
     # 10.2.6 < fixed 10.2.9-h1 for CVE-2024-3400
     assert "PA-CVE-2024-3400" in ids
     assert "PA-CVE-2024-0012" in ids
-    # The DISABLED telnet rule must not be flagged, even though the any/any
-    # rule legitimately matches the telnet check too.
-    telnet_f = next(f for f in findings if f.rule_id == "COMMON-ACL-TELNET-ANY")
-    flagged_uids = {e.rule_uid for e in telnet_f.evidence}
-    assert "vsys1:Disabled legacy telnet" not in flagged_uids
-    assert "vsys1:Allow any" in flagged_uids
     # NTP/banner/syslog are configured -> no findings
     assert "PA-NTP-MISSING" not in ids
     assert "PA-LOGIN-BANNER-MISSING" not in ids
@@ -179,3 +175,20 @@ def test_affected_upto_flags_known_affected_versions(tmp_path):
     other_line = Device(vendor="paloalto", source_format="panos_set", version="7.3.0")
     findings, _ = Evaluator([pack]).evaluate(other_line)
     assert "TEST-UPTO" not in finding_ids(findings)
+
+
+@pytest.mark.parametrize(
+    "spec, expected",
+    [
+        (ServiceSpec(any=True), False),
+        (ServiceSpec(protocols={"tcp": []}), False),
+        (ServiceSpec(application_default=True), False),
+        (ServiceSpec(unresolved=["docker-api"]), False),
+        (ServiceSpec(protocols={"tcp": ["2370-2380"]}), True),
+        (ServiceSpec(protocols={"tcp": ["2375"]}), True),
+        (ServiceSpec(protocols={"udp": ["2375"]}), False),
+        (ServiceSpec(protocols={"tcp": ["80"]}), False),
+    ],
+)
+def test_service_match_requires_explicit_ports(spec, expected):
+    assert Evaluator([])._service_match(spec, {"protocol": "tcp", "ports": [2375]}) is expected
