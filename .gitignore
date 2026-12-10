@@ -10,3 +10,4 @@ venv/
 .mypy_cache/
 reports/
 report.html
+/cve-channel.zip
