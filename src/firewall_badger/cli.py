@@ -209,30 +209,26 @@ def cmd_rules_validate(args) -> int:
     return EXIT_ERROR if failed else EXIT_OK
 
 
-def _downloaded_names() -> set[str]:
-    from .rules import downloaded_pack_paths
-
-    return {p.name for p in downloaded_pack_paths()}
-
-
-def _pack_source_label(pack, downloaded: set[str]) -> str:
-    return "downloaded" if Path(pack.source).name in downloaded else "bundled"
-
-
 def cmd_rules_list(args) -> int:
     console = _console()
     import json as _json
+    from dataclasses import replace
 
     from rich.table import Table
 
-    from .rules import RulePackError, load_packs
+    from .rules import builtin_pack_paths
 
     try:
-        packs = load_packs(extra_paths=args.rules, include_downloaded=True)
+        packs = load_packs(extra_paths=args.rules, include_downloaded=False)
     except RulePackError as exc:
         console.print(f"[red]rule pack error:[/red] {exc}")
         return EXIT_ERROR
-    downloaded = _downloaded_names()
+    packs = [replace(pack, rules=[r for r in pack.rules if r.type in ("config", "filter")]) for pack in packs]
+    packs = [pack for pack in packs if pack.rules]
+    bundled = {str(path) for path in builtin_pack_paths()}
+
+    def source_label(pack):
+        return "bundled" if pack.source in bundled else "custom"
 
     filters_active = any((args.vendor, args.type, args.severity, args.pack, args.search))
     selected: list[tuple] = []
@@ -263,7 +259,7 @@ def cmd_rules_list(args) -> int:
                         "title": rule.title,
                         "pack": pack.name,
                         "vendor": pack.vendor,
-                        "source": _pack_source_label(pack, downloaded),
+                        "source": source_label(pack),
                     }
                     for pack, rule in selected
                 ]
@@ -276,11 +272,11 @@ def cmd_rules_list(args) -> int:
                         "vendor": pack.vendor,
                         "version": pack.version,
                         "data_as_of": pack.data_as_of,
-                        "source": _pack_source_label(pack, downloaded),
+                        "source": source_label(pack),
                         "rules": len(pack.rules),
                         "types": {
                             kind: sum(1 for r in pack.rules if r.type == kind)
-                            for kind in ("config", "filter", "version")
+                            for kind in ("config", "filter")
                         },
                     }
                     for pack in packs
@@ -295,14 +291,14 @@ def cmd_rules_list(args) -> int:
         table.add_column("Vendor")
         table.add_column("Version")
         table.add_column("Data as of")
-        for column in ("Rules", "config", "filter", "version"):
+        for column in ("Rules", "config", "filter"):
             table.add_column(column, justify="right")
         table.add_column("Source")
         total = 0
         for pack in packs:
             counts = {
                 kind: sum(1 for r in pack.rules if r.type == kind)
-                for kind in ("config", "filter", "version")
+                for kind in ("config", "filter")
             }
             total += len(pack.rules)
             table.add_row(
@@ -313,8 +309,7 @@ def cmd_rules_list(args) -> int:
                 str(len(pack.rules)),
                 str(counts["config"]),
                 str(counts["filter"]),
-                str(counts["version"]),
-                _pack_source_label(pack, downloaded),
+                source_label(pack),
             )
         console.print(table)
         console.print(
@@ -622,7 +617,7 @@ def build_parser() -> argparse.ArgumentParser:
         "list", help="summarise rule packs, or list individual rules with --all/filters"
     )
     p_list.add_argument("--vendor", help="filter by vendor (e.g. cisco_ftd, paloalto, common)")
-    p_list.add_argument("--type", choices=("config", "filter", "version"), help="filter by rule type")
+    p_list.add_argument("--type", choices=("config", "filter"), help="filter by rule type")
     p_list.add_argument("--severity", choices=SEVERITIES, help="filter by severity")
     p_list.add_argument("--pack", help="substring match on pack name")
     p_list.add_argument("--search", help="substring match on rule id, title or description")
