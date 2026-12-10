@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "firewall-badger"
-version = "0.1.0"
+version = "0.2.0"
 description = "Firewall Badger: open-source firewall security auditing - configuration analysis, CVE assessment and remediation guidance for exported Cisco FTD and Palo Alto PAN-OS configurations"
 readme = "README.md"
 requires-python = ">=3.10"
